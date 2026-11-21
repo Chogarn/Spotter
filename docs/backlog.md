@@ -157,7 +157,7 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [ ] Confirmar "Reabrir semana" solo si se puede (decisión 151) y la etiqueta "Cerrada" (decisión 152) en producción.
     - [ ] Probar la app instalada en un iPhone (decisión 116).
     - [ ] **Usuario:** conseguir y pedir las dos revisiones, la de un abogado (aviso legal, decisiones 138 y 139) y la de una persona de educación física (criterios `R1` a `R36` y catálogo de 127 ejercicios). **Todavía no hay nadie asignado.**
-    - [ ] Subir `actions/checkout` y `setup-node` (usan Node 20, en retiro).
+    - [x] Subir `actions/checkout` y `setup-node` (usaban Node 20, en retiro). **Hecho el 2026-11-21:** `checkout`, `setup-node` y también `setup-python` pasaron a `@v7` en `ci.yml`; se revisaron las notas de versión (ningún cambio incompatible nos afecta). Falta ver el CI en verde en GitHub.
   - **Semana 2 (27/11 al 3/12): tests.**
     - [ ] Tests de pantallas completas: iniciar sesión, "Día completado" y cerrar semana.
     - [ ] Más tests de `lib/format.ts`.
