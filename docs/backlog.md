@@ -154,7 +154,8 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
 - [x] Plan a 30 días **armado el 2026-11-19** (#41; el orden lo propuso la IA y el usuario lo aceptó; las tareas de abajo siguen abiertas). Va del 20/11 al 19/12:
   - **Semana 1 (20 al 26/11): cerrar lo abierto y arrancar lo que depende de otros.**
     - [x] Sábado 21/11: probar la semana siguiente en producción. **Hecho el 2026-11-21:** dos generaciones `week_close` de masa, torso/pierna (4 y 5 días), un intento cada una, sin avisos, 60 y 63 s (`generation_logs`).
-    - [ ] Confirmar "Reabrir semana" solo si se puede (decisión 151) y la etiqueta "Cerrada" (decisión 152) en producción.
+    - [x] "Reabrir semana" solo si se puede (decisión 151): **probado en producción el 2026-11-21** (reabre donde se puede y el botón no aparece donde no).
+    - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción.
     - [ ] Probar la app instalada en un iPhone (decisión 116).
     - [ ] **Usuario:** conseguir y pedir las dos revisiones, la de un abogado (aviso legal, decisiones 138 y 139) y la de una persona de educación física (criterios `R1` a `R36` y catálogo de 127 ejercicios). **Todavía no hay nadie asignado.**
     - [x] Subir `actions/checkout` y `setup-node` (usaban Node 20, en retiro). **Hecho el 2026-11-21:** `checkout`, `setup-node` y también `setup-python` pasaron a `@v7` en `ci.yml`; se revisaron las notas de versión (ningún cambio incompatible nos afecta). Falta ver el CI en verde en GitHub.
