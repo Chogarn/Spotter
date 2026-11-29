@@ -60,6 +60,17 @@ const SPLIT_ETIQUETAS: Record<Split, { titulo: string; detalle: string }> = {
   ppl: { titulo: "Empuje, tirón y piernas", detalle: "Empuje: pecho y hombros · tirón: espalda · piernas. Con 6 días, hacés dos vueltas." },
 };
 
+// Para qué sirve cada paso (idea tomada de otra app, aprobada por el usuario el 2026-11-27).
+// El paso del tiempo está oculto (PEDIR_TIEMPO) y conserva su propia ayuda.
+const PARA_QUE: Partial<Record<Paso, string>> = {
+  eleccion:
+    "Si continuás, la IA mira tu última semana (lo que hiciste contra lo que tocaba) y ajusta pesos y series. Si empezás una nueva, arma todo desde cero.",
+  objetivo: "Define cuánta fuerza y cuánto cardio lleva tu rutina, y con cuántas series y repeticiones.",
+  nivel: "Define qué ejercicios puede elegir la IA: nunca uno de un nivel más alto que el tuyo.",
+  dias: "La IA arma exactamente esos días y reparte las series para que cada grupo grande se entrene al menos dos veces por semana.",
+  split: "Es cómo se reparten los músculos entre los días.",
+};
+
 function ayudaCompatibilidad(nivel: string, objetivo: string, dias: number | null): string {
   if (dias === null) return "Al elegir los días te mostramos las estructuras que se pueden usar.";
   if (nivel === "principiante") return "Para nivel principiante, Spotter ofrece Cuerpo completo.";
@@ -405,13 +416,11 @@ export function GenerarRutina({
               ? nivelActual === "principiante"
                 ? "Para empezar, hasta 60 minutos. Es el tiempo total, con descansos."
                 : "Lo habitual son 60 minutos. Es el tiempo total, con descansos."
-              : actual === "dias" && nivelActual === "principiante"
-                ? "Para empezar, 2 o 3 días."
-                : actual === "split"
-                  ? ayudaCompatibilidad(nivelActual, objetivoActual, dias)
-                  : actual === "dias" && continuando && rutinaElegida
-                    ? `Continuás «${rutinaElegida.name}».`
-                    : undefined
+              : actual === "split"
+                ? `${PARA_QUE.split} ${ayudaCompatibilidad(nivelActual, objetivoActual, dias)}`
+                : actual === "dias" && continuando && rutinaElegida
+                  ? `Continuás «${rutinaElegida.name}». ${PARA_QUE.dias}`
+                  : PARA_QUE[actual]
           }
           onAtras={indice > 0 ? () => setPaso(pasos[indice - 1]) : cancelar}
           etiquetaAtras={indice > 0 ? "Volver" : "Cancelar"}
