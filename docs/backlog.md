@@ -165,12 +165,12 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [ ] Tests de pantallas completas: iniciar sesión, terminar el día (la pantalla de fin del día y su "Cerrar", decisión 154) y cerrar semana. Sumar uno del descanso que arranca solo con "Serie hecha" (decisión 155), que es lo que más cambió en el modo entrenar.
     - [ ] **Decidir** (**Vos**) si el último día de la semana vuelve a ofrecer "Cerrar semana" en la pantalla de fin del día; hoy se cierra solo desde Inicio (pendiente de la decisión 154, que dejó sin efecto esa parte de la 133).
     - [ ] Probar la decisión 154 (fin del día) y la 155 (descanso, también la vibración) en el Android (**Vos**); solo se vieron en el navegador del panel.
-    - [ ] Revisar los cuatro "por qué" marcados `*(borrador IA)*` en `docs/decisiones.md`: 148, 152, 153 y 155 (**Vos**).
+    - [ ] Revisar los "por qué" marcados `*(borrador IA)*` en `docs/decisiones.md`: 148, 152, 153, 155, 156 y 157 (**Vos**).
     - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción (**Vos**, viene de la semana 1).
     - [ ] Probar la app instalada en un iPhone (decisión 116; **Vos**, viene de la semana 1).
     - [ ] Conseguir y pedir las dos revisiones, abogado y educación física (**Vos**, viene de la semana 1; todavía no hay nadie asignado).
     - [x] **Reloj de descanso nuevo** (idea de Myosin, fuera del plan). Hecho el 2026-11-29 (decisión 155): arranca solo con "Serie hecha", disco de pesa, ±10 s, "Sigue:" y "¡Listo!".
-    - [x] **Evolución por ejercicio** (pedido del usuario, fuera del plan). Hecho el 2026-11-29: un círculo en cada semana con dato aunque el peso no cambie, y la lista del buscador del que más hacés al que menos, con las semanas al lado (opción A de una maqueta con tres). Falta verlo en producción y anotar la decisión.
+    - [x] **Evolución por ejercicio** (pedido del usuario, fuera del plan). Hecho el 2026-11-29: un círculo en cada semana con dato aunque el peso no cambie, y la lista del buscador del que más hacés al que menos, con las semanas al lado (opción A de una maqueta con tres; decisiones 156 y 157). Falta verlo en producción.
     - [ ] Más tests de `lib/format.ts`.
     - [x] **"Para qué" en cada paso de Generar rutina** (idea 1). **Hecho el 2026-11-27** (`PARA_QUE` en `GenerarRutina.tsx`, textos aprobados por el usuario; se sacó "Para empezar, 2 o 3 días.", que quedó viejo con la decisión 126). Visto en el navegador a 375 px con una cuenta descartable: objetivo, nivel, días (también principiante) y estructura; el paso de continuar o nueva no se vio (la cuenta no tenía rutinas). `frontend` *(vista existente, componente `GenerarRutina.tsx`)*
       - **Para qué:** que la persona sepa por qué se le pregunta cada cosa y qué cambia en su rutina, sin tener que adivinarlo.

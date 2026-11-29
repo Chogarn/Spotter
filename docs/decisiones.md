@@ -11,7 +11,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
-- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 155.
+- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 157.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147.
 
@@ -1147,6 +1147,22 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** dejar el arranque a mano (decisión 48); la barra fija abajo como la de Myosin; el cuadrante con marcas; los saltos de 15 s; que la última serie del ejercicio no tenga descanso.
 - **Decidió la IA sin preguntarte:** la tarjeta "Sigue:" y su texto; que "Saltar descanso" sea el botón grande; que el "¡Listo!" quede hasta tocar el botón (reemplaza el cartel amarillo "Listo, siguiente serie"); que antes de un cardio no haya descanso (su pantalla ya es un cronómetro); que entre ejercicios dure el descanso del ejercicio que se terminó; que la etiqueta se vea solo con el ejercicio en curso; que el botón chico sea un ícono gris sin borde.
 - **Ojo:** probado en el navegador del panel, en ancho de celular, con una cuenta descartable (ya borrada): arranque solo, −10 s hasta el "¡Listo!", el descanso al pasar de ejercicio, Saltar y el botón chico. No se probó en un teléfono real (la vibración tampoco).
+
+### 156. Un círculo en cada semana del gráfico de un ejercicio
+- **Fecha:** 2026-11-29
+- **Decisión:** en Progreso › Evolución por ejercicio, cada semana con dato lleva un **círculo chico y hueco** sobre la línea, también cuando el peso no cambió respecto de la anterior; el récord sigue lleno (la primera vez que se llegó a ese valor) y el punto que estás mirando, más grande. En las vistas Mes y Año, un círculo por cada punto. Antes solo se marcaban el récord y el punto elegido. Amplía la decisión 69. Componente `EvolucionEjercicio.tsx`.
+- **Origen:** tuya: pediste que "se marque con un círculo" cada vez que entrenaste, "aunque no haya cambiado"; viste la maqueta "Antes / Ahora" y la aprobaste.
+- **Por qué:** *(borrador IA)* Con la línea sola, las semanas en las que el peso se mantuvo no se distinguían: parecía que no habías entrenado. El círculo deja ver cada semana entrenada.
+- **Descartaste:** marcar cada sesión en vez de cada semana (habría que cambiar lo que devuelve el backend, porque el gráfico guarda el mejor valor de cada semana).
+- **Decidió la IA sin preguntarte:** el tamaño y el estilo (chicos y huecos, para que el récord se siga distinguiendo); que con un récord repetido quede lleno solo el primero.
+
+### 157. La lista del buscador de ejercicios va del que más hacés al que menos
+- **Fecha:** 2026-11-29
+- **Decisión:** en Progreso › Evolución por ejercicio, al tocar el buscador la lista sale ordenada por **cantidad de semanas** en que hiciste cada ejercicio (a igual cantidad, por nombre), con el título "Los que más hacés" y **"N semanas"** a la derecha de cada uno; el elegido queda resaltado. Al escribir se filtra en el mismo orden, sin el título. Sin cambios en el backend (`weeks_count` ya llegaba de `GET /exercises`). Componente `BuscarEjercicio.tsx`.
+- **Origen:** elegida entre opciones: contaste que era difícil saber en la lista cuáles hacés más y que tenías que buscarlos a mano; viste una maqueta con tres opciones y elegiste la A.
+- **Por qué:** *(borrador IA)* Los ejercicios que más hacés son los que tienen más historia para mirar, así que tienen que estar primeros y no perdidos entre todos.
+- **Descartaste:** botones con los 5 más hechos arriba del buscador (B) y una pantalla nueva "Tus ejercicios" con el último peso que lleve al gráfico (C).
+- **Decidió la IA sin preguntarte:** el orden alfabético a igual cantidad de semanas; que el título solo se vea antes de escribir; que la lista no se corte en los primeros.
 
 ## Decisiones abiertas
 
