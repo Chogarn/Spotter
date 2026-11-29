@@ -1,14 +1,15 @@
 "use client";
 
-import { Timer } from "lucide-react";
+import { SkipForward, Timer } from "lucide-react";
 import Link from "next/link";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
-// Reloj de descanso (#59, decisión 48). Lo arranca el usuario; dura lo que propuso la IA para el
-// ejercicio (`rest_seconds`). El tiempo se calcula con la hora de fin y no contando segundos: con
+// Reloj de descanso (#59, decisiones 48 y 155). Arranca solo con "Serie hecha" (también después de
+// la última serie, antes del ejercicio siguiente) y se puede arrancar a mano con el botón chico;
+// dura lo que propuso la IA para el ejercicio (`rest_seconds`). El tiempo se calcula con la hora de fin y no contando segundos: con
 // la pantalla apagada el navegador pausa los temporizadores y así no se atrasa.
 // Vive en un contexto del layout de las pantallas con sesión para que siga corriendo al cambiar
 // de pantalla (es el primer estado compartido entre pantallas; ver #17).
@@ -187,8 +188,48 @@ function FranjaDescanso({ corriendo, restanteMs }: { corriendo: Corriendo; resta
   );
 }
 
-// El círculo que ocupa el lugar de la serie mientras corre el descanso de este ejercicio.
-export function RelojCircular({ subtitulo }: { subtitulo: string }) {
+// El disco de pesa del descanso (decisión 155): un disco en tinta con agujero, y la parte que queda
+// del descanso en rojo, que se vacía. Terminado, el disco entero se pone verde.
+function DiscoDescanso({ fraccion, listo = false, children }: { fraccion: number; listo?: boolean; children: React.ReactNode }) {
+  const radio = 76;
+  const largo = 2 * Math.PI * radio;
+  return (
+    <div className="relative my-3 size-56">
+      <svg viewBox="0 0 190 190" className="size-full" aria-hidden="true">
+        <circle cx="95" cy="95" r="90" className={listo ? "fill-disco-verde" : "fill-disco-tinta"} />
+        {!listo && (
+          <g className="origin-center -rotate-90">
+            <circle cx="95" cy="95" r={radio} fill="none" stroke="#2c3750" strokeWidth="16" />
+            <circle
+              cx="95"
+              cy="95"
+              r={radio}
+              fill="none"
+              className="stroke-disco-rojo"
+              strokeWidth="16"
+              strokeDasharray={largo}
+              strokeDashoffset={largo * (1 - fraccion)}
+            />
+          </g>
+        )}
+        <circle cx="95" cy="95" r="60" className="fill-background" />
+      </svg>
+      <div className="absolute inset-0 flex flex-col items-center justify-center">{children}</div>
+    </div>
+  );
+}
+
+// Lo que viene después del descanso ("Serie 2 · 10 reps · 80 kg"), en una tarjeta.
+function Sigue({ texto }: { texto: string }) {
+  return (
+    <p className="mt-4 mb-0 w-full rounded-xl bg-card px-4 py-3 text-sm">
+      <span className="text-muted-foreground">Sigue:</span> <span className="font-heading text-lg font-bold">{texto}</span>
+    </p>
+  );
+}
+
+// El disco que ocupa el lugar de la serie mientras corre el descanso de este ejercicio.
+export function RelojCircular({ sigue }: { sigue: string }) {
   const { corriendo, restanteMs, ajustar, saltar, setMostrando } = useDescanso();
   useEffect(() => {
     setMostrando(true);
@@ -196,50 +237,69 @@ export function RelojCircular({ subtitulo }: { subtitulo: string }) {
   }, [setMostrando]);
   if (!corriendo) return null;
 
-  const radio = 80;
-  const largo = 2 * Math.PI * radio;
   const fraccion = Math.min(restanteMs / corriendo.total, 1);
 
   return (
     <section className="mt-3 flex flex-col items-center">
-      <p className="m-0 text-sm text-muted-foreground">{subtitulo}</p>
-      <div role="timer" aria-label={`Descanso: quedan ${relojEnPalabras(restanteMs)}`} className="relative my-3 size-56">
-        <svg viewBox="0 0 190 190" className="size-full -rotate-90" aria-hidden="true">
-          <circle cx="95" cy="95" r={radio} className="fill-card stroke-border" strokeWidth="14" />
-          <circle
-            cx="95"
-            cy="95"
-            r={radio}
-            fill="none"
-            className="stroke-disco-tinta"
-            strokeWidth="14"
-            strokeLinecap="round"
-            strokeDasharray={largo}
-            strokeDashoffset={largo * (1 - fraccion)}
-          />
-        </svg>
-        <div className="absolute inset-0 flex flex-col items-center justify-center" aria-hidden="true">
-          <span className="text-sm text-muted-foreground">Descanso</span>
-          <span className="font-heading text-6xl leading-none font-bold tabular-nums">{reloj(restanteMs)}</span>
-          <span className="text-sm text-muted-foreground">de {reloj(corriendo.total)}</span>
-        </div>
+      <div role="timer" aria-label={`Descanso: quedan ${relojEnPalabras(restanteMs)}`}>
+        <DiscoDescanso fraccion={fraccion}>
+          <span className="text-sm text-muted-foreground" aria-hidden="true">Descanso</span>
+          <span className="font-heading text-5xl leading-none font-bold tabular-nums" aria-hidden="true">
+            {reloj(restanteMs)}
+          </span>
+          <span className="text-sm text-muted-foreground" aria-hidden="true">de {reloj(corriendo.total)}</span>
+        </DiscoDescanso>
       </div>
       <div className="flex gap-2">
-        <Button variant="outline" size="lg" type="button" onClick={() => ajustar(-15)}>
-          −15 s
+        <Button variant="outline" size="lg" type="button" onClick={() => ajustar(-10)} aria-label="Restar 10 segundos">
+          −10 s
         </Button>
-        <Button variant="outline" size="lg" type="button" onClick={() => ajustar(15)}>
-          +15 s
+        <Button variant="outline" size="lg" type="button" onClick={() => ajustar(10)} aria-label="Sumar 10 segundos">
+          +10 s
         </Button>
       </div>
-      <Button size="xl" className="mt-3 w-full" type="button" onClick={saltar}>
-        Saltar descanso
+      <Sigue texto={sigue} />
+      <Button size="xl" className="mt-4 w-full" type="button" onClick={saltar}>
+        Saltar descanso <SkipForward />
       </Button>
     </section>
   );
 }
 
-// El botón redondo que arranca el descanso, al lado de "Serie hecha".
+// Al terminar el descanso: el disco verde con "¡Listo!" y un botón que muestra lo que sigue.
+export function ListoDescanso({ sigue, onSeguir }: { sigue: string; onSeguir: () => void }) {
+  return (
+    <section className="mt-3 flex flex-col items-center">
+      <p role="status" className="sr-only">
+        Descanso terminado. Sigue: {sigue}
+      </p>
+      <DiscoDescanso fraccion={0} listo>
+        <span className="font-heading text-4xl leading-none font-bold text-disco-verde-texto">¡Listo!</span>
+      </DiscoDescanso>
+      <Button size="xl" className="mt-1 w-full" type="button" onClick={onSeguir}>
+        {sigue}
+      </Button>
+    </section>
+  );
+}
+
+// El descanso del ejercicio, a la vista antes de empezar (decisión 155).
+export function EtiquetaDescanso({ segundos, className }: { segundos: number; className?: string }) {
+  return (
+    <span
+      className={cn(
+        "inline-flex items-center gap-1 rounded-full bg-card px-2.5 py-1 text-sm font-medium tabular-nums",
+        className,
+      )}
+      aria-label={`Descanso entre series: ${relojEnPalabras(segundos * 1000)}`}
+    >
+      <Timer className="size-4" aria-hidden="true" />
+      {reloj(segundos * 1000)}
+    </span>
+  );
+}
+
+// El botón chico que arranca el descanso a mano (si se saltó por error), al lado de "Serie hecha".
 export function BotonDescanso({
   segundos,
   clave,
@@ -256,13 +316,13 @@ export function BotonDescanso({
   const { iniciar } = useDescanso();
   return (
     <Button
-      variant="outline"
+      variant="ghost"
       type="button"
-      className={cn("size-12 border-2 border-primary", className)}
+      className={cn("size-12 text-muted-foreground", className)}
       onClick={() => iniciar({ segundos, clave, href, nombre })}
       aria-label={`Iniciar descanso de ${reloj(segundos * 1000)}`}
     >
-      <Timer className="size-6" />
+      <Timer className="size-5" />
     </Button>
   );
 }

@@ -8,7 +8,7 @@ import { use, useEffect, useRef, useState } from "react";
 import { Confirmar } from "@/components/Confirmar";
 import { PasoConReloj, PasoHecho } from "@/components/Cronometro";
 import { ContadorSesion } from "@/components/ContadorSesion";
-import { BotonDescanso, RelojCircular, useDescanso } from "@/components/Descanso";
+import { BotonDescanso, EtiquetaDescanso, ListoDescanso, RelojCircular, useDescanso } from "@/components/Descanso";
 import { Disco, DiscosSemana } from "@/components/Disco";
 import { Festejo } from "@/components/Festejo";
 import { InfoEjercicio } from "@/components/InfoEjercicio";
@@ -108,6 +108,7 @@ export default function EntrenarView({
   const [trabajando, setTrabajando] = useState(false);
   // El recuadro que confirma "Reiniciar el día" (borra lo registrado; decisión 121).
   const [confirmarReinicio, setConfirmarReinicio] = useState(false);
+  const descanso = useDescanso();
 
   useEffect(() => {
     apiFetch(`/weeks/${id}/days/${n}`)
@@ -201,14 +202,30 @@ export default function EntrenarView({
     return res.json();
   }
 
-  // Cierra el ejercicio y pasa al siguiente sin hacer (o al final, si no queda ninguno).
-  async function terminarEjercicio(d: DayDetail, ej: number) {
+  // Cierra el ejercicio y pasa al siguiente sin hacer (o al final, si no queda ninguno). Devuelve
+  // a cuál pasó.
+  async function terminarEjercicio(d: DayDetail, ej: number): Promise<number | null> {
     const ejercicio = await llamar<ExerciseItem>(`/exercises/${d.exercises[ej].id}/done`);
-    if (!ejercicio) return;
+    if (!ejercicio) return null;
     const nuevo = conEjercicio(d, ejercicio);
     setDia(nuevo);
     const siguiente = proximoEjercicio(nuevo, ej);
     setPos(siguiente === null ? null : { ej: siguiente, serie: serieInicial(nuevo.exercises[siguiente]) });
+    return siguiente;
+  }
+
+  // Arranca el descanso sola al hacer una serie (decisión 155), con el descanso del ejercicio que se
+  // acaba de hacer. `destino` es donde se va a ver: el mismo ejercicio o, tras la última serie, el
+  // siguiente. Antes de un cardio no hay descanso (su pantalla es otro cronómetro).
+  function descansar(segundos: number | null, destino: number) {
+    const ejercicio = actual.exercises[destino];
+    if (segundos === null || ejercicio.kind === "cardio") return;
+    descanso.iniciar({
+      segundos,
+      clave: `${actual.week_id}-${actual.day_index}-${destino}`,
+      href: `/semanas/${actual.week_id}/dia/${actual.day_index}/entrenar?ejercicio=${destino + 1}`,
+      nombre: ejercicio.name,
+    });
   }
 
   // El botón grande: marca la serie, pasa a la siguiente o cierra el ejercicio, según toque. Con
@@ -221,7 +238,10 @@ export default function EntrenarView({
     try {
       let d = actual;
       const serie = d.exercises[pos.ej].sets[pos.serie];
-      if (!serie.real) {
+      // Solo una serie recién hecha arranca el descanso; "Siguiente serie" o "Terminar ejercicio"
+      // sobre una ya hecha, no.
+      const recienHecha = !serie.real;
+      if (recienHecha) {
         const guardada = valores
           ? await guardarSerie(serie, valores, d.exercises[pos.ej].kind)
           : await llamar<SetItem>(`/sets/${serie.id}/done`);
@@ -229,9 +249,15 @@ export default function EntrenarView({
         d = conSerie(d, guardada);
         setDia(d);
       }
+      const segundos = d.exercises[pos.ej].rest_seconds;
       const libre = d.exercises[pos.ej].sets.findIndex((s) => !s.real);
-      if (libre === -1) await terminarEjercicio(d, pos.ej);
-      else setPos({ ej: pos.ej, serie: libre });
+      if (libre === -1) {
+        const siguiente = await terminarEjercicio(d, pos.ej);
+        if (recienHecha && siguiente !== null) descansar(segundos, siguiente);
+      } else {
+        setPos({ ej: pos.ej, serie: libre });
+        if (recienHecha) descansar(segundos, pos.ej);
+      }
       return true;
     } catch {
       setError("No se pudo conectar con el servidor");
@@ -704,12 +730,11 @@ function Ejercicio({
         >
           {ejercicio.name}
         </h1>
-        <InfoEjercicio
-          nombre={ejercicio.name}
-          comoHacerlo={ejercicio.execution_notes}
-          porQue={ejercicio.reason}
-          className="mt-1.5"
-        />
+        <div className="mt-1.5 flex shrink-0 items-center gap-2">
+          {/* El descanso del ejercicio, a la vista antes de empezar (decisión 155). */}
+          {enCurso && ejercicio.rest_seconds !== null && <EtiquetaDescanso segundos={ejercicio.rest_seconds} />}
+          <InfoEjercicio nombre={ejercicio.name} comoHacerlo={ejercicio.execution_notes} porQue={ejercicio.reason} />
+        </div>
       </div>
 
       {enCurso && ejercicio.kind === "cardio" ? (
@@ -828,18 +853,20 @@ function SerieEnGrande({
   const todas = ejercicio.sets.every((s) => s.real);
   const boton = !real ? "Serie hecha" : todas ? "Terminar ejercicio" : "Siguiente serie";
 
-  // Mientras corre el descanso de este ejercicio, el círculo ocupa el lugar de la serie (decisión 48).
-  if (descanso.corriendo?.clave === clave) {
-    return <RelojCircular subtitulo={`Sigue la serie ${pos.serie + 1} de ${ejercicio.sets.length}`} />;
-  }
+  // Lo que viene después del descanso: la serie que toca o, si el ejercicio no empezó (el descanso
+  // viene del ejercicio anterior), el ejercicio entero.
+  const empezado = ejercicio.sets.some((s) => s.real);
+  const sigue = empezado
+    ? `Serie ${pos.serie + 1} · ${setText(ejercicio.kind, mostrada)}`
+    : `${ejercicio.name} · ${summarize(ejercicio)}`;
+
+  // Mientras corre el descanso de este ejercicio, el disco ocupa el lugar de la serie (decisiones 48
+  // y 155); al terminar, el disco verde con "¡Listo!" hasta tocar el botón.
+  if (descanso.corriendo?.clave === clave) return <RelojCircular sigue={sigue} />;
+  if (descanso.terminado === clave) return <ListoDescanso sigue={sigue} onSeguir={descanso.olvidarAviso} />;
 
   return (
     <>
-      {descanso.terminado === clave && (
-        <p role="status" className="mt-3 mb-0 rounded-xl bg-disco-amarillo px-4 py-2 text-center font-medium text-disco-tinta">
-          Listo, siguiente serie
-        </p>
-      )}
       {/* Con el día detenido la serie se ve apagada y no se registra hasta retomar (decisión 121). */}
       <section className={cn("mt-3 rounded-2xl bg-card p-5 text-center", pausado && "opacity-55")} inert={pausado}>
         <Medida kind={ejercicio.kind} serie={mostrada} cambiada={cambiada} />
@@ -902,7 +929,8 @@ function SerieEnGrande({
       ) : (
       // El margen de abajo deja a la vista la barra y el botón redondo que sobresale (unos 40 px).
       <div ref={acciones} className="mt-4 flex scroll-mb-[calc(var(--alto-barra)+2.5rem)] gap-2">
-        {/* El reloj lo arranca el usuario, nunca solo; sin descanso propuesto no aparece. */}
+        {/* El descanso arranca solo con "Serie hecha"; este botón chico lo arranca a mano (si se
+            saltó por error). Sin descanso propuesto no aparece. */}
         {ejercicio.rest_seconds !== null && (
           <BotonDescanso segundos={ejercicio.rest_seconds} clave={clave} href={href} nombre={ejercicio.name} />
         )}
