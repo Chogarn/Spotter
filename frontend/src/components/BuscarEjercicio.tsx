@@ -3,7 +3,7 @@
 import { Search } from "lucide-react";
 import { useId, useRef, useState } from "react";
 
-import type { RoutineExercise } from "@/lib/api";
+import type { ExerciseOption } from "@/lib/api";
 import { cn } from "cn";
 
 // Sin tildes y en minúsculas: "sen" encuentra "Sentadilla" y "biceps" encuentra "Curl de bíceps".
@@ -13,12 +13,13 @@ function normalizar(texto: string): string {
 
 // Buscador de ejercicios para el gráfico de Progreso: un campo con lupa que muestra el ejercicio
 // elegido; al tocarlo se escribe y aparecen solo los que coinciden. Reemplaza a una lista larga.
+// La lista va del que hiciste más semanas al que menos (a igual cantidad, por nombre), con las semanas al lado.
 export function BuscarEjercicio({
   ejercicios,
   elegido,
   onElegir,
 }: {
-  ejercicios: RoutineExercise[];
+  ejercicios: ExerciseOption[];
   elegido: number | null;
   onElegir: (id: number) => void;
 }) {
@@ -27,9 +28,13 @@ export function BuscarEjercicio({
   const [abierto, setAbierto] = useState(false);
   const [texto, setTexto] = useState("");
   const nombreElegido = ejercicios.find((e) => e.id === elegido)?.name ?? "";
-  const coinciden = ejercicios.filter((e) => normalizar(e.name).includes(normalizar(texto.trim())));
+  const ordenados = [...ejercicios].sort(
+    (a, b) => b.weeks_count - a.weeks_count || a.name.localeCompare(b.name, "es"),
+  );
+  const buscando = texto.trim() !== "";
+  const coinciden = ordenados.filter((e) => normalizar(e.name).includes(normalizar(texto.trim())));
 
-  function elegir(ejercicio: RoutineExercise) {
+  function elegir(ejercicio: ExerciseOption) {
     onElegir(ejercicio.id);
     setAbierto(false);
     setTexto("");
@@ -78,6 +83,14 @@ export function BuscarEjercicio({
           aria-label="Ejercicios"
           className="absolute inset-x-0 top-full z-20 m-0 mt-1 max-h-64 list-none overflow-auto rounded-2xl border border-border bg-popover p-1 shadow-md"
         >
+          {!buscando && coinciden.length > 0 && (
+            <li
+              role="presentation"
+              className="px-3 pt-1.5 pb-0.5 text-[11px] font-semibold tracking-wide text-muted-foreground uppercase"
+            >
+              Los que más hacés
+            </li>
+          )}
           {coinciden.length === 0 && (
             <li className="px-3 py-2.5 text-sm text-muted-foreground">Ningún ejercicio coincide con “{texto}”.</li>
           )}
@@ -92,11 +105,14 @@ export function BuscarEjercicio({
                 elegir(e);
               }}
               className={cn(
-                "cursor-pointer rounded-xl px-3 py-2.5 hover:bg-muted",
-                e.id === elegido && "font-semibold",
+                "flex cursor-pointer items-baseline justify-between gap-3 rounded-xl px-3 py-2.5 hover:bg-muted",
+                e.id === elegido && "bg-muted font-semibold",
               )}
             >
-              {e.name}
+              <span>{e.name}</span>
+              <span className="shrink-0 text-sm font-normal text-muted-foreground">
+                {e.weeks_count} {e.weeks_count === 1 ? "semana" : "semanas"}
+              </span>
             </li>
           ))}
         </ul>
