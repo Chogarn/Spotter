@@ -15,7 +15,6 @@ import { Logo } from "@/components/Logo";
 import { NuevaRutina } from "@/components/NuevaRutina";
 import { OpcionesSiguiente, useUltimaSemana } from "@/components/SiguienteSemana";
 import { TarjetaAcceso } from "@/components/TarjetaAcceso";
-import { Button } from "@/components/ui/button";
 import { readError, apiFetch, type SessionUser, type Week, type WeekDetail } from "@/lib/api";
 import { tituloDia } from "@/lib/format";
 import { CargandoDiscos } from "@/components/Cargando";
@@ -31,8 +30,6 @@ export default function Inicio() {
   const [semana, setSemana] = useState<WeekDetail | null>(null);
   // La semana activa resumida: trae el día empezado y si está detenido (decisión 124).
   const [activa, setActiva] = useState<Week | null>(null);
-  // El número del día que se completó hoy, si hay uno: la tarjeta lo festeja arriba.
-  const [festejoDia, setFestejoDia] = useState<number | null>(null);
   const [pendiente, setPendiente] = useState<number | null>(null);
   const [error, setError] = useState("");
   // El recuadro para cargar el peso del día, sin salir de Inicio.
@@ -59,14 +56,6 @@ export default function Inicio() {
       const datos: WeekDetail = await detalle.json();
       setActiva(resumen);
       setSemana(datos);
-      // El día completado hoy (fecha del teléfono), el último si hubo más de uno: se festeja en la
-      // tarjeta. Se calcula acá, en el navegador, porque Next no deja leer la fecha al preparar la página.
-      const hoy = new Date().toDateString();
-      const deHoy = datos.days
-        .filter((d) => d.finished_at && new Date(d.finished_at).toDateString() === hoy)
-        .sort((a, b) => (a.finished_at! < b.finished_at! ? -1 : 1))
-        .at(-1);
-      setFestejoDia(deHoy?.day_index ?? null);
     }
     cargar()
       .catch((e) => setError(e instanceof Error ? e.message : "No se pudo conectar con el servidor"))
@@ -110,25 +99,6 @@ export default function Inicio() {
                 <h2 className="mt-0 mb-4 text-4xl">Semana completada</h2>
                 <CerrarSemana weekId={semana.id} pendientes={[]} destacado onCerrada={() => setRecarga((n) => n + 1)} />
               </>
-            ) : festejoDia !== null && !activa?.in_progress_day ? (
-              /* Hoy se completó un día y no hay otro empezado: el festejo y "Volver a entrenar", que
-                 abre el día siguiente (decisión 130: se puede hacer más de un día en la misma fecha).
-                 "Ver cómo te fue" queda en el final del modo entrenar y en Resumen del día. */
-              <div className="text-center">
-                <Festejo />
-                <h2 className="mt-0 mb-1 text-4xl">Día {festejoDia} completado</h2>
-                <p className="mt-0 mb-5 text-muted-foreground">
-                  {tituloDia(semana.days.find((d) => d.day_index === festejoDia)?.title ?? "")}
-                </p>
-                <Button
-                  size="xl"
-                  className="w-full"
-                  nativeButton={false}
-                  render={<Link href={`/semanas/${semana.id}/dia/${proximo.day_index}/entrenar`} />}
-                >
-                  Volver a entrenar
-                </Button>
-              </div>
             ) : (
               <>
                 {/* La semana en curso: solo los discos de los días. */}

@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useRef, useState } from "react";
 
-import { CerrarSemana } from "@/components/CerrarSemana";
 import { Confirmar } from "@/components/Confirmar";
 import { PasoConReloj, PasoHecho } from "@/components/Cronometro";
 import { ContadorSesion } from "@/components/ContadorSesion";
@@ -23,7 +22,7 @@ import { Button } from "@/components/ui/button";
 import { readError, type DayDetail, type DayState, type ExerciseItem, type SetItem, type WeekDetail, apiFetch } from "@/lib/api";
 import { calorHecha, estaHecho, realAsSet, setText, summarize, tituloDia } from "@/lib/format";
 import { borrarCronosDelDia } from "@/lib/cronometro";
-import { repartirEnFilas } from "@/lib/filas";
+import { minutosDeSesion, numerosDelDia } from "@/lib/cierreDia";
 import { cn } from "cn";
 import { Cargando } from "@/components/Cargando";
 
@@ -107,11 +106,8 @@ export default function EntrenarView({
   const [pos, setPos] = useState<Posicion | null>(null);
   const [error, setError] = useState("");
   const [trabajando, setTrabajando] = useState(false);
-  // Recién se tocó "Día completado": se muestra el festejo en vez de ir directo al Resumen del día.
-  const [festejo, setFestejo] = useState(false);
   // El recuadro que confirma "Reiniciar el día" (borra lo registrado; decisión 121).
   const [confirmarReinicio, setConfirmarReinicio] = useState(false);
-  const router = useRouter();
 
   useEffect(() => {
     apiFetch(`/weeks/${id}/days/${n}`)
@@ -245,19 +241,18 @@ export default function EntrenarView({
     }
   }
 
-  async function completarDia() {
+  // "Cerrar" en la pantalla final: cierra el día y va a Inicio (decisión 154).
+  async function cerrarDia() {
     setError("");
     setTrabajando(true);
     try {
       const estado = await llamar<{ finished_at: string | null }>(`/complete`);
-      if (estado) {
-        // Día cerrado: se muestra el festejo, que ofrece ver cómo te fue o ir a Inicio.
-        setFestejo(true);
-        setDia({ ...actual, finished_at: estado.finished_at });
-      }
+      // Navegación completa: con `router.push`, Next podría mostrar un Inicio guardado de antes,
+      // todavía con "Seguir entrenando", y dejaría esta pantalla oculta con su estado.
+      if (estado) window.location.assign("/");
+      else setTrabajando(false);
     } catch {
       setError("No se pudo conectar con el servidor");
-    } finally {
       setTrabajando(false);
     }
   }
@@ -470,9 +465,7 @@ export default function EntrenarView({
       ) : (
         <section className="rounded-2xl bg-card p-5">
           {actual.finished_at === null ? (
-            <ListoElDia dia={actual} trabajando={trabajando} onCompletar={completarDia} />
-          ) : festejo ? (
-            <FestejoDelDia dia={actual} />
+            <FinDelDia dia={actual} trabajando={trabajando} onCerrar={cerrarDia} />
           ) : (
             <CierreDelDia />
           )}
@@ -493,148 +486,85 @@ export default function EntrenarView({
   );
 }
 
-// Antes de cerrar el día, con los ejercicios terminados (diseño 1 de la maqueta del 2026-11-12):
-// "¡Listo el Día N!", el nombre y los minutos que lleva la sesión, un disco por paso (C la entrada
-// en calor, en amarillo; los ejercicios hechos en verde y los que quedaron sin hacer, punteados),
-// cuánto se hizo y el botón "Día completado", que sigue siendo lo que cierra el día.
-function ListoElDia({
+// Al terminar el último paso (decisión 154, reemplaza a la 136 y junta sus dos pantallas): el
+// confeti, "Día N completado", los días de la semana en discos (este ya en verde) y tres números en
+// tarjetas con una franja de color: la duración de la sesión (con la entrada en calor), las series
+// registradas y los kilos movidos (o los minutos de cardio, si no hubo kilos). "Cerrar" es lo que
+// cierra el día; antes de tocarlo se puede volver con la flecha a corregir. Cerrar la semana desde
+// acá queda para después: al llegar a Inicio está "Cerrar semana".
+function FinDelDia({
   dia,
   trabajando,
-  onCompletar,
+  onCerrar,
 }: {
   dia: DayDetail;
   trabajando: boolean;
-  onCompletar: () => void;
+  onCerrar: () => void;
 }) {
-  // Los minutos de la sesión hasta ahora, sin lo detenido; se calculan una vez, al mostrarse.
-  const [minutos] = useState(() => {
-    if (!dia.started_at) return null;
-    const ms = Date.now() - new Date(dia.started_at).getTime() - (dia.paused_seconds ?? 0) * 1000;
-    return Math.max(0, Math.round(ms / 60000));
-  });
-  const conCalor = Boolean(dia.mobility_notes);
-  const calor = conCalor && calorHecha(dia);
-  const total = dia.exercises.length;
-  const hechos = dia.exercises.filter(estaHecho).length;
-  const texto =
-    (hechos === total ? `${total} ejercicio${total === 1 ? "" : "s"} hecho${total === 1 ? "" : "s"}` : `${hechos} de ${total} ejercicios hechos`);
+  // Se calculan una vez, al mostrarse.
+  const [minutos] = useState(() => minutosDeSesion(dia, Date.now()));
+  const [estados, setEstados] = useState<DayState[] | null>(null);
 
-  // Los discos van en una fila si son hasta 7; si son más, se reparten parejo en filas (8 son 4 y 4,
-  // 9 son 5 y 4) para que no quede uno solo abajo (decisión 136, ajustada el 2026-11-17).
-  const discos = [
-    ...(conCalor
-      ? [
-          <Disco key="calor" estado={calor ? "aviso" : "pendiente"} className={cn("size-9", calor && "bg-disco-amarillo")}>
-            C
-          </Disco>,
-        ]
-      : []),
-    ...dia.exercises.map((e, i) => (
-      <Disco key={e.id ?? i} estado={estaHecho(e) ? "completo" : "pendiente"} className="size-9">
-        {i + 1}
-      </Disco>
-    )),
-  ];
-  const filas = repartirEnFilas(discos);
+  useEffect(() => {
+    apiFetch(`/weeks/${dia.week_id}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const semana: WeekDetail = await res.json();
+        // Este día todavía no está cerrado en el servidor, pero en el festejo ya se ve hecho.
+        setEstados(semana.days.map((d) => (d.day_index === dia.day_index ? "completed" : d.state)));
+      })
+      .catch(() => {});
+  }, [dia.week_id, dia.day_index]);
+
+  const { series, kg, cardio } = numerosDelDia(dia);
+  const conCardio = kg === 0 && cardio > 0;
+  const sinHacer = dia.exercises.filter((e) => !estaHecho(e)).length;
 
   return (
     <div className="text-center">
-      <h1 className="mt-1 mb-0.5 text-4xl">¡Listo el Día {dia.day_index}!</h1>
-      <p className="m-0 text-muted-foreground">
-        {tituloDia(dia.title)}
-        {minutos !== null && minutos > 0 && ` · ${minutos} min`}
-      </p>
-      <div className="my-3 flex flex-col items-center gap-1.5" role="img" aria-label={texto}>
-        {filas.map((fila, f) => (
-          <div key={f} className="flex justify-center gap-1.5">
-            {fila}
-          </div>
-        ))}
+      <Festejo />
+      <h1 className="mt-0 mb-0.5 text-4xl">Día {dia.day_index} completado</h1>
+      <p className="m-0 text-muted-foreground">{tituloDia(dia.title)}</p>
+      <div className="mt-3 mb-4 flex h-4 justify-center">{estados && <DiscosSemana estados={estados} />}</div>
+      <div className="mb-3 grid grid-cols-3 gap-2">
+        <NumeroFinal valor={minutos ?? 0} unidad="min" etiqueta="duración" color="border-disco-rojo" />
+        <NumeroFinal valor={series} etiqueta="series" color="border-disco-verde" />
+        {conCardio ? (
+          <NumeroFinal valor={cardio} unidad="min" etiqueta="de cardio" color="border-disco-azul" />
+        ) : (
+          <NumeroFinal valor={kg} unidad="kg" etiqueta="movidos" color="border-disco-azul" />
+        )}
       </div>
-      <p className="mt-0 mb-4 text-muted-foreground">
-        {calor ? `Entrada en calor y ${texto.charAt(0).toLowerCase()}${texto.slice(1)}` : texto.charAt(0).toUpperCase() + texto.slice(1)}
-      </p>
-      <Button size="xl" className="w-full" type="button" onClick={onCompletar} disabled={trabajando}>
-        Día completado
+      {sinHacer > 0 && (
+        <p className="mt-0 mb-3 text-sm text-muted-foreground">
+          {sinHacer === 1 ? "Quedó 1 ejercicio sin hacer" : `Quedaron ${sinHacer} ejercicios sin hacer`}
+        </p>
+      )}
+      <Button size="xl" className="w-full" type="button" onClick={onCerrar} disabled={trabajando}>
+        Cerrar
       </Button>
     </div>
   );
 }
 
-// Justo después de tocar "Día completado": el confeti, "Día N completado", el nombre del día, los
-// días de la semana en discos y la duración (si se midió). Las series y los kilos quedan para el
-// Resumen del día, al que se llega con "Ver cómo te fue". Si era el último día que faltaba, es el
-// festejo de la semana, con "Cerrar semana" ahí mismo (un solo festejo, no dos seguidos).
-function FestejoDelDia({ dia }: { dia: DayDetail }) {
-  const router = useRouter();
-  const [, setPeriodo] = usePeriodo();
-  const [semana, setSemana] = useState<WeekDetail | null>(null);
-  // Si la semana no llega, queda el festejo del día (sin discos).
-  const [sinSemana, setSinSemana] = useState(false);
-
-  useEffect(() => {
-    apiFetch(`/weeks/${dia.week_id}`)
-      .then(async (res) => {
-        if (res.ok) setSemana(await res.json());
-        else setSinSemana(true);
-      })
-      .catch(() => setSinSemana(true));
-  }, [dia.week_id]);
-
-  const minutos =
-    dia.started_at && dia.finished_at
-      ? Math.round((new Date(dia.finished_at).getTime() - new Date(dia.started_at).getTime()) / 60000)
-      : null;
-  const estados: DayState[] | null = semana ? semana.days.map((d) => d.state) : null;
-  const semanaCompleta = semana !== null && semana.status === "active" && semana.days.every((d) => d.finished_at);
-  const verComoTeFue = () => {
-    setPeriodo("day");
-    router.push("/progreso/resumenes");
-  };
-
-  // Mientras llega la semana no se sabe cuál de los dos festejos va: se espera, así no cambia el título.
-  if (!semana && !sinSemana) return <div className="h-64" aria-hidden="true" />;
-
-  if (semanaCompleta && semana) {
-    return (
-      <div className="text-center">
-        <Festejo />
-        <h1 className="mt-0 mb-1 text-4xl">Semana {semana.number} completada</h1>
-        <p className="m-0 text-muted-foreground">
-          Día {dia.day_index} · {tituloDia(dia.title)}
-          {minutos !== null && minutos > 0 && ` · ${minutos} min`}
-        </p>
-        <div className="mt-3 mb-5 flex h-4 justify-center">{estados && <DiscosSemana estados={estados} />}</div>
-        {/* Al cerrarla, Inicio ofrece "Generar la semana siguiente". */}
-        <CerrarSemana weekId={semana.id} pendientes={[]} destacado grande onCerrada={() => router.push("/")} />
-        <Button size="xl" variant="outline" className="mt-2 w-full" type="button" onClick={verComoTeFue}>
-          Ver cómo te fue
-        </Button>
-        <Link
-          href="/"
-          className="mt-3 inline-block rounded-lg px-2 py-1 text-sm text-muted-foreground underline-offset-4 outline-none hover:underline focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          Ir a Inicio
-        </Link>
-      </div>
-    );
-  }
-
+function NumeroFinal({
+  valor,
+  unidad,
+  etiqueta,
+  color,
+}: {
+  valor: number;
+  unidad?: string;
+  etiqueta: string;
+  color: string;
+}) {
   return (
-    <div className="text-center">
-      <Festejo />
-      <h1 className="mt-0 mb-1 text-4xl">Día {dia.day_index} completado</h1>
-      <p className="m-0 text-muted-foreground">
-        {tituloDia(dia.title)}
-        {minutos !== null && minutos > 0 && ` · ${minutos} min`}
-      </p>
-      <div className="mt-3 flex h-4 justify-center">{estados && <DiscosSemana estados={estados} />}</div>
-      <Button size="xl" className="mt-5 w-full" type="button" onClick={verComoTeFue}>
-        Ver cómo te fue
-      </Button>
-      <Button size="xl" variant="outline" className="mt-2 w-full" nativeButton={false} render={<Link href="/" />}>
-        Ir a Inicio
-      </Button>
+    <div className={cn("rounded-2xl border-t-[5px] bg-background px-1 pt-2.5 pb-2", color)}>
+      <div className="font-heading text-3xl leading-none font-bold tabular-nums">
+        {valor.toLocaleString("es-AR")}
+        {unidad && <small className="ml-0.5 text-base font-semibold text-muted-foreground">{unidad}</small>}
+      </div>
+      <div className="mt-1 text-[13px] text-muted-foreground">{etiqueta}</div>
     </div>
   );
 }
