@@ -11,7 +11,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
-- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153.
+- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153, 154.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147.
 
@@ -852,6 +852,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 
 ### 119. Inicio festeja el día completado hoy
 - **Fecha:** 2026-11-09
+- **Actualizada por la decisión 154 (2026-11-29):** Inicio ya no festeja el día completado hoy; el festejo se ve solo al final del modo entrenar.
 - **Decisión:** si hoy se tocó "Día completado", la tarjeta de Inicio muestra arriba el festejo del modo entrenar (confeti, "Día N completado", el nombre del día y "Ver cómo te fue", que abre Resúmenes › Día) y **debajo, más chico, el día que sigue** con "Próximo", los discos y Empezar. Al día siguiente vuelve a la tarjeta de siempre. `GET /weeks/{id}` trae `finished_at` en cada día para saberlo.
 - **Por qué:** Completar un día merece un reconocimiento, y verlo en Inicio el mismo día da motivación (decisión 5). (Después lo ajustaron las decisiones 128 y 130.)
 - **Descartaste:** mostrarlo solo una vez al volver a Inicio, mostrarlo solo al completar la semana y esconder el día siguiente mientras se festeja.
@@ -924,6 +925,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 
 ### 128. Inicio festeja solo el día completado y, con la semana entera hecha, "Semana completada"
 - **Fecha:** 2026-11-11
+- **Actualizada por la decisión 154 (2026-11-29):** queda solo la parte de "Semana completada"; el festejo del día en Inicio se sacó.
 - **Decisión:** cambia la 119. (1) El día que se completa un día y quedan otros, la tarjeta de Inicio es **solo el festejo** (confeti, "Día N completado", el nombre del día y "Ver cómo te fue"): ya no muestra debajo los discos ni el día siguiente con Empezar; vuelve al día siguiente. (2) Con **todos los días de la semana hechos**, Inicio muestra el **confeti, "Semana completada" y el botón Cerrar semana** (en lugar de "Completaste los N días"); el "Día N completado" del último día se ve solo en el modo entrenar.
 - **Por qué:** Festejar el día completado y, solo con la semana entera hecha, 'Semana completada' evita repetir el festejo.
 - **Descartaste:** dejar el festejo del último día con "Cerrar semana" debajo, y que Inicio mostrara solo el festejo sin los accesos de Tus rutinas y Tu progreso.
@@ -939,6 +941,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 
 ### 130. Se puede hacer más de un día en la misma fecha, y Inicio lo ofrece con "Volver a entrenar"
 - **Fecha:** 2026-11-11
+- **Actualizada por la decisión 154 (2026-11-29):** "Volver a entrenar" se fue con el festejo de Inicio; el próximo día se empieza con "Empezar". Se sigue pudiendo hacer más de un día en la misma fecha.
 - **Decisión:** cambia la parte (1) de la 128. Se permite hacer más de un día de la rutina en la misma fecha (el servidor ya lo dejaba y Entrenar ya lo mostraba). El día que se completa un día y quedan otros, la tarjeta de Inicio muestra el confeti, "Día N completado", el nombre del día y el botón oscuro **"Volver a entrenar"**, que abre el modo entrenar del día siguiente. **"Ver cómo te fue" sale de Inicio**: ya está en el final del modo entrenar y en Resumen del día.
 - **Por qué:** Hay quien entrena dos veces el mismo día o recupera un día atrasado; bloquear por fecha era una restricción innecesaria.
 - **Descartaste:** uno solo por fecha (bloquear empezar otro día hasta mañana); permitirlo solo desde Entrenar sin ofrecerlo en Inicio; dejar "Ver cómo te fue" como link debajo de "Volver a entrenar".
@@ -963,6 +966,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 
 ### 133. Un solo festejo al terminar la semana
 - **Fecha:** 2026-11-12
+- **Actualizada por la decisión 154 (2026-11-29):** el modo entrenar ya no muestra "Semana N completada" ni "Cerrar semana": la semana se cierra desde Inicio hasta que se decida otra cosa.
 - **Decisión:** cambia una parte de la 128. Al tocar "Día completado" en el último día que faltaba, el modo entrenar muestra directamente el festejo de la semana: confeti, "Semana N completada", "Día N · nombre · minutos", los discos, el botón oscuro **Cerrar semana** (el recuadro de siempre; al cerrarla se va a Inicio), "Ver cómo te fue" con borde e "Ir a Inicio" como texto chico. Los demás días siguen con "Día N completado". La tarjeta "Semana completada" de Inicio queda para cuando se entra sin haber cerrado la semana.
 - **Por qué:** Dos festejos seguidos eran redundantes; uno solo, con Cerrar semana ahí mismo, es más claro. (antes se veían dos festejos seguidos: "Día N completado" en el modo entrenar y "Semana completada" en Inicio).
 - **Descartaste:** la misma pantalla sin "Ir a Inicio".
@@ -985,7 +989,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Decidió la IA sin preguntarte:** con un rango ("5 a 10 min") el aro apunta al número más alto; sin número, no se llena y solo cuenta; el "+N min" cuenta minutos enteros; pasada la hora, el tiempo se achica para entrar; con el día detenido ya no se aclara la tarjeta entera (lo marca el gris).
 - **Ojo:** comprobado con los tipos y el lint; no visto en el navegador.
 
-### 136. Cerrar el día con los discos del día
+### ~~136. Cerrar el día con los discos del día~~ (reemplazada por la 154)
 - **Fecha:** 2026-11-12
 - **Decisión:** al terminar los ejercicios en el modo entrenar, antes de "Día completado", la tarjeta muestra "¡Listo el Día N!", el nombre del día con los minutos de la sesión, un disco por paso (C, en amarillo, la entrada en calor; los ejercicios hechos en verde y los que quedaron sin hacer, punteados) y "Entrada en calor y 4 ejercicios hechos". El botón "Día completado" sigue siendo lo que cierra el día (diseño 1 de la maqueta).
 - **Por qué:** Un disco por paso muestra lo hecho del día de forma visual y en el estilo de la app, y es más breve que un resumen con números.
@@ -1123,6 +1127,17 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** el disco era igual con 1 o con 3 sesiones, y solo se sabía cuántas hubo tocando el día. Como desde la decisión 130 se puede entrenar más de un día en la misma fecha, conviene que se vea en el calendario. *(borrador IA)*
 - **Descartaste:** los puntitos (más chicos, se leen peor) y el color por tipo (la app no tiene hoy un color por tipo de día y un día con fuerza y cardio no tendría un color claro).
 - **Ojo:** el numerito sale tal cual el conteo, sin tope; eso lo elegí yo sin preguntarte. Lo viste en desarrollo y dijiste que estaba bien.
+
+### 154. Una sola pantalla al terminar el día, con números y "Cerrar"
+- **Fecha:** 2026-11-29
+- **Decisión:** en el modo entrenar, al terminar el último paso aparece sola **una pantalla** que junta las dos de antes ("¡Listo el Día N!" y "Día N completado"): el confeti, "Día N completado", el nombre del día, los días de la semana en discos (este ya en verde) y **tres números en tarjetas con una franja de color**: la duración de la sesión (rojo; cuenta toda la sesión, también la entrada en calor), las series registradas (verde) y los kilos movidos (azul; si no hubo kilos y sí cardio, los minutos de cardio). Un solo botón, **"Cerrar"**, cierra el día y lleva a Inicio. Antes de tocarlo se puede volver con la flecha a corregir. La entrada en calor ya no aparece como disco ni en el texto. Reemplaza a la 136. Componente `FinDelDia` en `EntrenarView.tsx`; las cuentas en `lib/cierreDia.ts` (con tests).
+- **Origen:** idea sacada de otra app (Myosin) en el plan a 30 días; viste una maqueta con tres diseños (tarjetas, tarjetas con color y discos) y elegiste las tarjetas con color.
+- **Por qué:** al terminar el día había dos tarjetas seguidas, y tenía que ser una sola. "Ver cómo te fue" llevaba al Resumen del día, que muestra casi lo mismo que esta pantalla, así que el botón pasa a ser "Cerrar" y con eso se cierra el día.
+- **Descartaste:** que el día se cierre solo al terminar el último ejercicio (para corregir algo habría que reabrir el día, que borra lo registrado); las tarjetas blancas sin color y los números dentro de discos.
+- **Decidió la IA sin preguntarte:** el color de cada número; que con ejercicios salteados diga "Quedaron N ejercicios sin hacer" debajo de los números; que con 0 kg y algo de cardio se muestren los minutos de cardio; que "Cerrar" haga una navegación completa a Inicio.
+- **Pendiente:** el último día de la semana ya no ofrece "Cerrar semana" en esta pantalla (lo tiene Inicio, decisión 119); queda sin efecto esa parte de la decisión 133 hasta que se decida.
+- **Ojo:** visto en el navegador del panel en ancho de celular con una cuenta descartable (ya borrada); no en un teléfono real.
+- **Ajuste (2026-11-29, a pedido tuyo):** Inicio ya no festeja el día completado hoy (deja sin efecto esa parte de las decisiones 119, 128 y 130). Después de "Cerrar" se veía el festejo dos veces seguidas. Ahora Inicio muestra directo el próximo día con "Empezar"; se sigue pudiendo hacer más de un día en la misma fecha. "Semana completada", con su confeti y "Cerrar semana", queda como estaba.
 
 ## Decisiones abiertas
 

@@ -159,13 +159,50 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [ ] Probar la app instalada en un iPhone (decisión 116).
     - [ ] **Usuario:** conseguir y pedir las dos revisiones, la de un abogado (aviso legal, decisiones 138 y 139) y la de una persona de educación física (criterios `R1` a `R36` y catálogo de 127 ejercicios). **Todavía no hay nadie asignado.**
     - [x] Subir `actions/checkout` y `setup-node` (usaban Node 20, en retiro). **Hecho el 2026-11-21:** `checkout`, `setup-node` y también `setup-python` pasaron a `@v7` en `ci.yml`; se revisaron las notas de versión (ningún cambio incompatible nos afecta). Falta ver el CI en verde en GitHub.
-  - **Semana 2 (27/11 al 3/12): tests.**
+  - **Actualizado el 2026-11-27:** se sumaron cuatro ideas tomadas de otra app de entrenamiento (Myosin, revisada con capturas el 2026-11-25), cada una en la semana en que se toca el mismo archivo. El orden lo propuso la IA y el usuario lo aceptó. Lo que quedó abierto de la semana 1 ("Cerrada", iPhone y las revisiones) pasa a la semana 2.
+  - **Semana 2 (27/11 al 3/12): tests y dos ideas de texto.**
     - [ ] Tests de pantallas completas: iniciar sesión, "Día completado" y cerrar semana.
     - [ ] Más tests de `lib/format.ts`.
-  - **Semana 3 (4 al 10/12):** [ ] partir `routers/weeks.py` (1.129 líneas), con los tests como red de seguridad.
-  - **Semana 4 (11 al 17/12):** [ ] partir `EntrenarView.tsx` (1.001 líneas) e [ ] incorporar lo que devuelvan las revisiones.
+    - [x] **"Para qué" en cada paso de Generar rutina** (idea 1). **Hecho el 2026-11-27** (`PARA_QUE` en `GenerarRutina.tsx`, textos aprobados por el usuario; se sacó "Para empezar, 2 o 3 días.", que quedó viejo con la decisión 126). Visto en el navegador a 375 px con una cuenta descartable: objetivo, nivel, días (también principiante) y estructura; el paso de continuar o nueva no se vio (la cuenta no tenía rutinas). `frontend` *(vista existente, componente `GenerarRutina.tsx`)*
+      - **Para qué:** que la persona sepa por qué se le pregunta cada cosa y qué cambia en su rutina, sin tener que adivinarlo.
+      - **Cómo se accede:** "Generar rutina" desde Inicio o Entrenar, y "Nueva rutina" en Rutinas.
+      - **Qué ve:** debajo del título de cada paso (continuar o nueva, objetivo, nivel, días y estructura), una línea corta en gris que dice para qué sirve ese dato.
+      - **Acciones:** ninguna nueva; el paso se usa igual que antes.
+      - **Datos:** textos fijos en el código, sin backend ni IA.
+      - **Antes de construir:** la IA le pasa al usuario los textos de los cinco pasos y él los corrige.
+      - **Criterios:** cada paso visible muestra su línea; los textos son los aprobados; en el ancho de un celular (360 px) no empujan las opciones fuera de la pantalla; el paso oculto del tiempo (`PEDIR_TIEMPO = false`) no cambia.
+    - [x] **Números en "¡Listo el Día N!"** (idea 3). `frontend` *(componente `ListoElDia` en `EntrenarView.tsx`)* — Hecho el 2026-11-29 (decisión 154): terminó juntando las dos pantallas finales en una (`FinDelDia`), con los tres números en tarjetas con color y un solo botón "Cerrar". Falta decidir el "Cerrar semana" del último día.
+      - **Para qué:** que al terminar el día la persona vea en el momento cuánto hizo, sin ir a Resúmenes.
+      - **Cómo se accede:** al hacer el último paso del día en el modo entrenar, antes de "Día completado".
+      - **Qué ve:** además de los discos, tres números: la duración de la sesión (el reloj, sin el tiempo detenido), las series hechas y los kilos movidos (kilos × repeticiones de lo realizado; el cardio y los isométricos no suman kilos).
+      - **Acciones:** ninguna nueva; "Día completado" sigue igual.
+      - **Datos:** lo que el modo entrenar ya tiene cargado (sesión y series realizadas); si hace falta algo más, se trae de los endpoints que ya existen.
+      - **Antes de construir:** maqueta para el usuario (dónde van los números y con qué tamaño).
+      - **Criterios:** los tres números coinciden con los del Resumen del día de Progreso para la misma sesión; un día de solo cardio no muestra "0 kg" (o lo resuelve como diga la maqueta aprobada); se ve bien a 360 px.
+  - **Semana 3 (4 al 10/12): partir el backend y la columna "Antes".**
+    - [ ] Partir `routers/weeks.py` (1.129 líneas), con los tests como red de seguridad.
+    - [ ] **Columna "Antes" en la tabla de series** (idea 2). `frontend` *(componente `TablaSeries.tsx`)*
+      - **Para qué:** que en cada serie se vea lo que se hizo la semana anterior, para saber a qué apuntar sin mirar otra línea.
+      - **Cómo se accede:** modo entrenar, "Series · kilos y reps" debajo de los discos.
+      - **Qué ve:** una columna "Antes" en cada fila con lo realizado en esa serie la semana cerrada anterior de la rutina ("50 × 8"; en cardio, minutos; en isométricos, segundos) o "—" si no hay dato.
+      - **Acciones:** ninguna nueva; la columna es solo de lectura.
+      - **Datos:** `previous` de `GET /weeks/{id}/days/{n}`, que ya llega (hoy lo usa la línea "Semana pasada", `SemanaPasada.tsx`); sin cambios en el backend.
+      - **Antes de construir:** maqueta (si la línea "Semana pasada" se queda o sale del modo entrenar lo decide el usuario).
+      - **Criterios:** la serie N muestra lo realizado en la serie N de la semana anterior; una serie que no existía antes muestra "—"; la primera semana de una rutina muestra "—" en todas; la tabla no se ensancha más que la pantalla a 360 px.
+  - **Semana 4 (11 al 17/12): partir el modo entrenar y la ayuda.**
+    - [ ] Partir `EntrenarView.tsx` (1.001 líneas).
+    - [ ] **Ayuda la primera vez en el modo entrenar** (idea 4; va después de partir el archivo). `frontend` *(componente nuevo dentro del modo entrenar)*
+      - **Para qué:** que alguien que entra por primera vez sepa dónde está el ⓘ, la tabla de series, "Serie hecha" y el reloj de descanso.
+      - **Cómo se accede:** sale sola la primera vez que la persona abre el modo entrenar en ese aparato.
+      - **Qué ve:** de 3 a 4 carteles en orden ("1 de 4"), cada uno señalando un elemento de la pantalla con un texto corto.
+      - **Acciones:** "Siguiente" en cada cartel y "Saltar" para cerrar la ayuda; no se vuelve a mostrar.
+      - **Datos:** una marca en el navegador (`localStorage`, por usuario, con `try/catch`); sin backend.
+      - **Antes de construir:** el usuario aprueba qué elementos se señalan y los textos, con una maqueta.
+      - **Criterios:** aparece solo la primera vez; "Saltar" la cierra y no vuelve; no tapa "Serie hecha" ni la barra de abajo; sin `localStorage` (navegador privado) la pantalla funciona igual.
+    - [ ] Incorporar lo que devuelvan las revisiones.
   - **Cierre (18 y 19/12):** [ ] actualizar `CLAUDE.md` y este backlog y cerrar #41.
-  - **Orden:** las revisiones van primero porque dependen de terceros; los tests antes de partir archivos para no romper sin enterarnos.
+  - **Orden:** las revisiones van primero porque dependen de terceros; los tests antes de partir archivos para no romper sin enterarnos; cada idea va en la semana en que se toca su archivo, y la ayuda del modo entrenar después de partirlo.
+  - **Para decidir después del 19/12 (ideas de Myosin que necesitan diseño del usuario):** récords personales (peso real máximo, no un 1RM estimado; se relaciona con "Logros y récords personales" de Ideas futuras), "Similares" en el panel ⓘ (con la lógica de `ai/swap.py`, solo informativo) y las series por músculo como barras con la franja de R3 en Progreso (cambia lo elegido en la decisión 92).
   - **Hecho desde que la demo pasó a público (17 al 19/11):** decisiones 143 a 153 (cardio fuera de masa y fuerza, singular y plural en el catálogo, series agrupadas, cuenta de R3, pantalla de cupo agotado de Cloudflare, Cerrar sesión a la Bienvenida, eliminar rutina y semana, "Reabrir semana" solo si se puede, etiqueta "Cerrada", cantidad de sesiones en el calendario), CI con GitHub Actions y Vitest, Next 16.4.6 y "¡Listo el Día N!" con los discos parejos.
 
 ## Tareas definidas que siguen (resumen)
