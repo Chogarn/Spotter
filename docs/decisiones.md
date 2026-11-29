@@ -11,7 +11,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
-- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153, 154.
+- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 155.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147.
 
@@ -1138,6 +1138,15 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Pendiente:** el último día de la semana ya no ofrece "Cerrar semana" en esta pantalla (lo tiene Inicio, decisión 119); queda sin efecto esa parte de la decisión 133 hasta que se decida.
 - **Ojo:** visto en el navegador del panel en ancho de celular con una cuenta descartable (ya borrada); no en un teléfono real.
 - **Ajuste (2026-11-29, a pedido tuyo):** Inicio ya no festeja el día completado hoy (deja sin efecto esa parte de las decisiones 119, 128 y 130). Después de "Cerrar" se veía el festejo dos veces seguidas. Ahora Inicio muestra directo el próximo día con "Empezar"; se sigue pudiendo hacer más de un día en la misma fecha. "Semana completada", con su confeti y "Cerrar semana", queda como estaba.
+
+### 155. El descanso arranca solo con "Serie hecha" y se ve como un disco de pesa
+- **Fecha:** 2026-11-29
+- **Decisión:** en el modo entrenar, **"Serie hecha" arranca sola el descanso** con el `rest_seconds` del ejercicio, también después de la última serie, antes del ejercicio siguiente (ahí se ve ya en la pantalla del ejercicio siguiente). Solo lo arranca una serie recién hecha: "Siguiente serie" o "Terminar ejercicio" sobre una ya hecha, no. Corriendo, ocupa el lugar de la serie un **disco de pesa**: un disco en tinta con agujero y la parte que queda del descanso en rojo, que se vacía, con el tiempo en el centro. Debajo van **−10 s y +10 s** (antes ±15), una tarjeta **"Sigue:"** con la serie que toca (o el ejercicio entero, si el descanso viene del anterior) y **"Saltar descanso"** como botón grande. Al terminar, vibra y el disco se pone verde con "¡Listo!", y el botón grande muestra lo que sigue. El descanso del ejercicio se ve antes de empezar en una **etiqueta "⏱ 1:30"** junto al ⓘ, y queda un **botón chico ⏱** al lado de "Serie hecha" para arrancarlo a mano si se saltó por error. Reemplaza "que lo arranque la persona" de la decisión 48. Componentes `RelojCircular`, `ListoDescanso`, `EtiquetaDescanso` y `BotonDescanso` en `Descanso.tsx`; el arranque, en `avanzar` de `EntrenarView.tsx`.
+- **Origen:** idea sacada de otra app (Myosin, capturas del 2026-11-25), que arranca el descanso al tildar la serie y lo suma o resta de a 10 s. Viste tres estilos de anillo en una maqueta (como hoy, disco de pesa y cuadrante con marcas) y elegiste el disco de pesa. De Myosin no tomaste la barra fija abajo: el reloj sigue grande en el lugar de la serie.
+- **Por qué:** *(borrador IA)* Arrancar el reloj a mano era un toque más en cada serie y era fácil olvidarlo; como casi siempre se descansa después de una serie, conviene que arranque solo y que el botón chico quede para la excepción. El disco de pesa sigue el estilo Disco de la app.
+- **Descartaste:** dejar el arranque a mano (decisión 48); la barra fija abajo como la de Myosin; el cuadrante con marcas; los saltos de 15 s; que la última serie del ejercicio no tenga descanso.
+- **Decidió la IA sin preguntarte:** la tarjeta "Sigue:" y su texto; que "Saltar descanso" sea el botón grande; que el "¡Listo!" quede hasta tocar el botón (reemplaza el cartel amarillo "Listo, siguiente serie"); que antes de un cardio no haya descanso (su pantalla ya es un cronómetro); que entre ejercicios dure el descanso del ejercicio que se terminó; que la etiqueta se vea solo con el ejercicio en curso; que el botón chico sea un ícono gris sin borde.
+- **Ojo:** probado en el navegador del panel, en ancho de celular, con una cuenta descartable (ya borrada): arranque solo, −10 s hasta el "¡Listo!", el descanso al pasar de ejercicio, Saltar y el botón chico. No se probó en un teléfono real (la vibración tampoco).
 
 ## Decisiones abiertas
 
