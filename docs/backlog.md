@@ -136,15 +136,15 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
 ### Bloque 2: ver lo que nunca se vio
 
 - [x] **Recorrido hecho el 2026-11-17** en el navegador del panel (ancho de celular, cuenta descartable ya borrada): el festejo de fin de semana, la propuesta sin Avisos, el cronómetro, "¡Listo el Día N!", el tilde en lectura y reiniciar el día se ven bien. No se vio en un teléfono real. Lo que se iba a recorrer (**IA**): el festejo de fin de semana en el modo entrenar (decisión 133), la propuesta sin pestaña Avisos (134), el cronómetro (135 y el retoque del 2026-11-13), "¡Listo el Día N!" (136), el tilde en lectura (137) y reiniciar el día.
-- [ ] **Corregir "¡Listo el Día N!"** (anotado el 2026-11-17; **hecho el mismo día en el código y visto en el navegador del panel: 8 discos en 2 filas de 4**: los discos se reparten parejo en filas, ver decisión 136): al terminar el día, la pantalla con la línea de discos (un disco por paso, decisión 136, `ListoElDia` en `EntrenarView.tsx`) **se ve mal, según el profesor**. **Qué pasa (Vos, 2026-11-17):** con la entrada en calor y 7 ejercicios son 8 discos: 7 quedan en una fila y el último baja solo a una segunda fila (captura del video de la demo, 1:38). **A hacer (IA):** mostrar una maqueta con la corrección antes de tocar el código (opciones: achicar los discos para que entren todos en una fila, repartirlos parejo en dos filas, o una grilla fija) y, si cambia lo decidido, actualizar la decisión 136.
+- [x] **Corregir "¡Listo el Día N!"** (reemplazado el 2026-11-29 por la pantalla única de fin del día, decisión 154; anotado el 2026-11-17; **hecho el mismo día en el código y visto en el navegador del panel: 8 discos en 2 filas de 4**: los discos se reparten parejo en filas, ver decisión 136): al terminar el día, la pantalla con la línea de discos (un disco por paso, decisión 136, `ListoElDia` en `EntrenarView.tsx`) **se ve mal, según el profesor**. **Qué pasa (Vos, 2026-11-17):** con la entrada en calor y 7 ejercicios son 8 discos: 7 quedan en una fila y el último baja solo a una segunda fila (captura del video de la demo, 1:38). **A hacer (IA):** mostrar una maqueta con la corrección antes de tocar el código (opciones: achicar los discos para que entren todos en una fila, repartirlos parejo en dos filas, o una grilla fija) y, si cambia lo decidido, actualizar la decisión 136.
 - [x] Confirmar en producción que, después de generar, la propuesta se abre sola (hecho el 2026-11-18: el usuario generó una rutina de masa de 4 días en producción y la propuesta se abrió sola).
 - [ ] Probar la app instalada en un iPhone: instalar, iniciar sesión, cerrar y volver a abrir (**Vos**; la IA pasa la lista de qué mirar).
-- [x] "Cerrar sesión lleva a la Bienvenida" (hecho el 2026-11-18, commit `38973e6`; la sesión vencida sigue yendo al Login, decisión mía). **Falta probarlo en producción** (**Vos**).
+- [x] "Cerrar sesión lleva a la Bienvenida" (hecho el 2026-11-18, commit `38973e6`; la sesión vencida sigue yendo al Login, decisión mía). Probado por el usuario en producción el 2026-11-19.
 
 ### Bloque 3: documentos
 
-- [ ] Decisión 141 (registro de generaciones) y una decisión nueva para "la IA no escribe las etiquetas": la **IA** escribe el qué, **Vos** el por qué.
-- [ ] Los `(completar)` de `docs/decisiones.md` (120 al 2026-11-16): son de **Vos**. La IA puede ordenarlos por importancia para el tutor.
+- [x] Decisión 141 (registro de generaciones) y una decisión nueva para "la IA no escribe las etiquetas" (la 142): escritas.
+- [x] Los `(completar)` de `docs/decisiones.md`: ya no queda ninguno; los "por qué" se aprobaron el 2026-11-18. Los nuevos que redacta la IA llevan `*(borrador IA)*` hasta que el usuario los revisa.
 - [x] (hecho el 2026-11-17: se cerraron #34 a #40) Tablero de GitHub: cerrar #34 y los que correspondan. Antes, iniciar sesión en `gh` en la terminal (`gh auth login`).
 
 ### Bloque 4: cierre de S6
@@ -155,13 +155,22 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
   - **Semana 1 (20 al 26/11): cerrar lo abierto y arrancar lo que depende de otros.**
     - [x] Sábado 21/11: probar la semana siguiente en producción. **Hecho el 2026-11-21:** dos generaciones `week_close` de masa, torso/pierna (4 y 5 días), un intento cada una, sin avisos, 60 y 63 s (`generation_logs`).
     - [x] "Reabrir semana" solo si se puede (decisión 151): **probado en producción el 2026-11-21** (reabre donde se puede y el botón no aparece donde no).
-    - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción.
-    - [ ] Probar la app instalada en un iPhone (decisión 116).
-    - [ ] **Usuario:** conseguir y pedir las dos revisiones, la de un abogado (aviso legal, decisiones 138 y 139) y la de una persona de educación física (criterios `R1` a `R36` y catálogo de 127 ejercicios). **Todavía no hay nadie asignado.**
-    - [x] Subir `actions/checkout` y `setup-node` (usaban Node 20, en retiro). **Hecho el 2026-11-21:** `checkout`, `setup-node` y también `setup-python` pasaron a `@v7` en `ci.yml`; se revisaron las notas de versión (ningún cambio incompatible nos afecta). Falta ver el CI en verde en GitHub.
+    - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción. *(Pasa a la semana 2.)*
+    - [ ] Probar la app instalada en un iPhone (decisión 116). *(Pasa a la semana 2.)*
+    - [ ] *(Pasa a la semana 2.)* **Usuario:** conseguir y pedir las dos revisiones, la de un abogado (aviso legal, decisiones 138 y 139) y la de una persona de educación física (criterios `R1` a `R36` y catálogo de 127 ejercicios). **Todavía no hay nadie asignado.**
+    - [x] Subir `actions/checkout` y `setup-node` (usaban Node 20, en retiro). **Hecho el 2026-11-21:** `checkout`, `setup-node` y también `setup-python` pasaron a `@v7` en `ci.yml`; se revisaron las notas de versión (ningún cambio incompatible nos afecta). El CI pasó en verde con la v7 (visto el 2026-11-29).
   - **Actualizado el 2026-11-27:** se sumaron cuatro ideas tomadas de otra app de entrenamiento (Myosin, revisada con capturas el 2026-11-25), cada una en la semana en que se toca el mismo archivo. El orden lo propuso la IA y el usuario lo aceptó. Lo que quedó abierto de la semana 1 ("Cerrada", iPhone y las revisiones) pasa a la semana 2.
+  - **Actualizado el 2026-11-29:** se marcó lo hecho, se sumó el reloj de descanso (idea de Myosin hecha fuera del plan) y las tareas que dejaron las decisiones 154 y 155. El orden de las semanas 3 y 4 no cambia (la IA lo propuso y el usuario lo aceptó).
   - **Semana 2 (27/11 al 3/12): tests y dos ideas de texto.**
-    - [ ] Tests de pantallas completas: iniciar sesión, "Día completado" y cerrar semana.
+    - [ ] Tests de pantallas completas: iniciar sesión, terminar el día (la pantalla de fin del día y su "Cerrar", decisión 154) y cerrar semana. Sumar uno del descanso que arranca solo con "Serie hecha" (decisión 155), que es lo que más cambió en el modo entrenar.
+    - [ ] **Decidir** (**Vos**) si el último día de la semana vuelve a ofrecer "Cerrar semana" en la pantalla de fin del día; hoy se cierra solo desde Inicio (pendiente de la decisión 154, que dejó sin efecto esa parte de la 133).
+    - [ ] Probar la decisión 154 (fin del día) y la 155 (descanso, también la vibración) en el Android (**Vos**); solo se vieron en el navegador del panel.
+    - [ ] Revisar los cuatro "por qué" marcados `*(borrador IA)*` en `docs/decisiones.md`: 148, 152, 153 y 155 (**Vos**).
+    - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción (**Vos**, viene de la semana 1).
+    - [ ] Probar la app instalada en un iPhone (decisión 116; **Vos**, viene de la semana 1).
+    - [ ] Conseguir y pedir las dos revisiones, abogado y educación física (**Vos**, viene de la semana 1; todavía no hay nadie asignado).
+    - [x] **Reloj de descanso nuevo** (idea de Myosin, fuera del plan). Hecho el 2026-11-29 (decisión 155): arranca solo con "Serie hecha", disco de pesa, ±10 s, "Sigue:" y "¡Listo!".
+    - [x] **Evolución por ejercicio** (pedido del usuario, fuera del plan). Hecho el 2026-11-29: un círculo en cada semana con dato aunque el peso no cambie, y la lista del buscador del que más hacés al que menos, con las semanas al lado (opción A de una maqueta con tres). Falta verlo en producción y anotar la decisión.
     - [ ] Más tests de `lib/format.ts`.
     - [x] **"Para qué" en cada paso de Generar rutina** (idea 1). **Hecho el 2026-11-27** (`PARA_QUE` en `GenerarRutina.tsx`, textos aprobados por el usuario; se sacó "Para empezar, 2 o 3 días.", que quedó viejo con la decisión 126). Visto en el navegador a 375 px con una cuenta descartable: objetivo, nivel, días (también principiante) y estructura; el paso de continuar o nueva no se vio (la cuenta no tenía rutinas). `frontend` *(vista existente, componente `GenerarRutina.tsx`)*
       - **Para qué:** que la persona sepa por qué se le pregunta cada cosa y qué cambia en su rutina, sin tener que adivinarlo.
@@ -180,7 +189,7 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
       - **Antes de construir:** maqueta para el usuario (dónde van los números y con qué tamaño).
       - **Criterios:** los tres números coinciden con los del Resumen del día de Progreso para la misma sesión; un día de solo cardio no muestra "0 kg" (o lo resuelve como diga la maqueta aprobada); se ve bien a 360 px.
   - **Semana 3 (4 al 10/12): partir el backend y la columna "Antes".**
-    - [ ] Partir `routers/weeks.py` (1.129 líneas), con los tests como red de seguridad.
+    - [ ] Partir `routers/weeks.py` (1.166 líneas al 2026-11-29), con los tests como red de seguridad.
     - [ ] **Columna "Antes" en la tabla de series** (idea 2). `frontend` *(componente `TablaSeries.tsx`)*
       - **Para qué:** que en cada serie se vea lo que se hizo la semana anterior, para saber a qué apuntar sin mirar otra línea.
       - **Cómo se accede:** modo entrenar, "Series · kilos y reps" debajo de los discos.
@@ -190,9 +199,9 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
       - **Antes de construir:** maqueta (si la línea "Semana pasada" se queda o sale del modo entrenar lo decide el usuario).
       - **Criterios:** la serie N muestra lo realizado en la serie N de la semana anterior; una serie que no existía antes muestra "—"; la primera semana de una rutina muestra "—" en todas; la tabla no se ensancha más que la pantalla a 360 px.
   - **Semana 4 (11 al 17/12): partir el modo entrenar y la ayuda.**
-    - [ ] Partir `EntrenarView.tsx` (1.001 líneas).
+    - [ ] Partir `EntrenarView.tsx` (973 líneas al 2026-11-29; el descanso ya vive en `Descanso.tsx`).
     - [ ] **Ayuda la primera vez en el modo entrenar** (idea 4; va después de partir el archivo). `frontend` *(componente nuevo dentro del modo entrenar)*
-      - **Para qué:** que alguien que entra por primera vez sepa dónde está el ⓘ, la tabla de series, "Serie hecha" y el reloj de descanso.
+      - **Para qué:** que alguien que entra por primera vez sepa dónde está el ⓘ, la tabla de series, "Serie hecha" y el reloj de descanso. Desde la decisión 155, un cartel tiene que explicar que el descanso arranca solo al tocar "Serie hecha" y señalar la etiqueta "⏱ 1:30" (lo menos obvio de la pantalla).
       - **Cómo se accede:** sale sola la primera vez que la persona abre el modo entrenar en ese aparato.
       - **Qué ve:** de 3 a 4 carteles en orden ("1 de 4"), cada uno señalando un elemento de la pantalla con un texto corto.
       - **Acciones:** "Siguiente" en cada cartel y "Saltar" para cerrar la ayuda; no se vuelve a mostrar.
