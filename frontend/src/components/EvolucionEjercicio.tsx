@@ -304,7 +304,12 @@ function Linea({ historial }: { historial: ExerciseTimeline }) {
             strokeLinejoin="round"
           />
         )}
-        {/* Sin círculos en cada dato: solo el récord y el punto que estás mirando. */}
+        {/* Un círculo chico en cada semana con dato (aunque el peso no cambie), el récord lleno y el que estás mirando, más grande. */}
+        {xs.map((cx, i) =>
+          i === indiceRecord || i === mostrado ? null : (
+            <circle key={i} cx={cx} cy={ys[i]} r={3.5} className="fill-card stroke-disco-verde" strokeWidth="2" />
+          ),
+        )}
         <circle cx={xs[indiceRecord]} cy={ys[indiceRecord]} r={5} className="fill-disco-verde stroke-card" strokeWidth="2" />
         {mostrado !== indiceRecord && (
           <circle cx={xs[mostrado]} cy={ys[mostrado]} r={4.5} className="fill-card stroke-disco-verde" strokeWidth="2.5" />
