@@ -163,7 +163,7 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
   - **Actualizado el 2026-11-29:** se marcó lo hecho, se sumó el reloj de descanso (idea de Myosin hecha fuera del plan) y las tareas que dejaron las decisiones 154 y 155. El orden de las semanas 3 y 4 no cambia (la IA lo propuso y el usuario lo aceptó).
   - **Semana 2 (27/11 al 3/12): tests y dos ideas de texto.**
     - [ ] Tests de pantallas completas: iniciar sesión, terminar el día (la pantalla de fin del día y su "Cerrar", decisión 154) y cerrar semana. Sumar uno del descanso que arranca solo con "Serie hecha" (decisión 155), que es lo que más cambió en el modo entrenar.
-    - [ ] **Decidir** (**Vos**) si el último día de la semana vuelve a ofrecer "Cerrar semana" en la pantalla de fin del día; hoy se cierra solo desde Inicio (pendiente de la decisión 154, que dejó sin efecto esa parte de la 133).
+    - [x] **Decidir** (**Vos**) si el último día de la semana vuelve a ofrecer "Cerrar semana" en la pantalla de fin del día. — Decidido el 2026-11-29 (decisión 158): no, la semana se cierra solo desde Inicio.
     - [ ] Probar la decisión 154 (fin del día) y la 155 (descanso, también la vibración) en el Android (**Vos**); solo se vieron en el navegador del panel.
     - [ ] Revisar los "por qué" marcados `*(borrador IA)*` en `docs/decisiones.md`: 148, 152, 153, 155, 156 y 157 (**Vos**).
     - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción (**Vos**, viene de la semana 1).
@@ -180,7 +180,7 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
       - **Datos:** textos fijos en el código, sin backend ni IA.
       - **Antes de construir:** la IA le pasa al usuario los textos de los cinco pasos y él los corrige.
       - **Criterios:** cada paso visible muestra su línea; los textos son los aprobados; en el ancho de un celular (360 px) no empujan las opciones fuera de la pantalla; el paso oculto del tiempo (`PEDIR_TIEMPO = false`) no cambia.
-    - [x] **Números en "¡Listo el Día N!"** (idea 3). `frontend` *(componente `ListoElDia` en `EntrenarView.tsx`)* — Hecho el 2026-11-29 (decisión 154): terminó juntando las dos pantallas finales en una (`FinDelDia`), con los tres números en tarjetas con color y un solo botón "Cerrar". Falta decidir el "Cerrar semana" del último día.
+    - [x] **Números en "¡Listo el Día N!"** (idea 3). `frontend` *(componente `ListoElDia` en `EntrenarView.tsx`)* — Hecho el 2026-11-29 (decisión 154): terminó juntando las dos pantallas finales en una (`FinDelDia`), con los tres números en tarjetas con color y un solo botón "Cerrar". El "Cerrar semana" del último día queda solo en Inicio (decisión 158).
       - **Para qué:** que al terminar el día la persona vea en el momento cuánto hizo, sin ir a Resúmenes.
       - **Cómo se accede:** al hacer el último paso del día en el modo entrenar, antes de "Día completado".
       - **Qué ve:** además de los discos, tres números: la duración de la sesión (el reloj, sin el tiempo detenido), las series hechas y los kilos movidos (kilos × repeticiones de lo realizado; el cardio y los isométricos no suman kilos).

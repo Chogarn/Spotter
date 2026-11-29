@@ -11,7 +11,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
-- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 157.
+- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147.
 
@@ -966,7 +966,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 
 ### 133. Un solo festejo al terminar la semana
 - **Fecha:** 2026-11-12
-- **Actualizada por la decisión 154 (2026-11-29):** el modo entrenar ya no muestra "Semana N completada" ni "Cerrar semana": la semana se cierra desde Inicio hasta que se decida otra cosa.
+- **Actualizada por las decisiones 154 y 158 (2026-11-29):** el modo entrenar ya no muestra "Semana N completada" ni "Cerrar semana": la semana se cierra desde Inicio.
 - **Decisión:** cambia una parte de la 128. Al tocar "Día completado" en el último día que faltaba, el modo entrenar muestra directamente el festejo de la semana: confeti, "Semana N completada", "Día N · nombre · minutos", los discos, el botón oscuro **Cerrar semana** (el recuadro de siempre; al cerrarla se va a Inicio), "Ver cómo te fue" con borde e "Ir a Inicio" como texto chico. Los demás días siguen con "Día N completado". La tarjeta "Semana completada" de Inicio queda para cuando se entra sin haber cerrado la semana.
 - **Por qué:** Dos festejos seguidos eran redundantes; uno solo, con Cerrar semana ahí mismo, es más claro. (antes se veían dos festejos seguidos: "Día N completado" en el modo entrenar y "Semana completada" en Inicio).
 - **Descartaste:** la misma pantalla sin "Ir a Inicio".
@@ -1135,7 +1135,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** al terminar el día había dos tarjetas seguidas, y tenía que ser una sola. "Ver cómo te fue" llevaba al Resumen del día, que muestra casi lo mismo que esta pantalla, así que el botón pasa a ser "Cerrar" y con eso se cierra el día.
 - **Descartaste:** que el día se cierre solo al terminar el último ejercicio (para corregir algo habría que reabrir el día, que borra lo registrado); las tarjetas blancas sin color y los números dentro de discos.
 - **Decidió la IA sin preguntarte:** el color de cada número; que con ejercicios salteados diga "Quedaron N ejercicios sin hacer" debajo de los números; que con 0 kg y algo de cardio se muestren los minutos de cardio; que "Cerrar" haga una navegación completa a Inicio.
-- **Pendiente:** el último día de la semana ya no ofrece "Cerrar semana" en esta pantalla (lo tiene Inicio, decisión 119); queda sin efecto esa parte de la decisión 133 hasta que se decida.
+- **Resuelto por la decisión 158 (2026-11-29):** el último día de la semana tampoco ofrece "Cerrar semana" en esta pantalla; la semana se cierra desde Inicio.
 - **Ojo:** visto en el navegador del panel en ancho de celular con una cuenta descartable (ya borrada); no en un teléfono real.
 - **Ajuste (2026-11-29, a pedido tuyo):** Inicio ya no festeja el día completado hoy (deja sin efecto esa parte de las decisiones 119, 128 y 130). Después de "Cerrar" se veía el festejo dos veces seguidas. Ahora Inicio muestra directo el próximo día con "Empezar"; se sigue pudiendo hacer más de un día en la misma fecha. "Semana completada", con su confeti y "Cerrar semana", queda como estaba.
 
@@ -1163,6 +1163,13 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** *(borrador IA)* Los ejercicios que más hacés son los que tienen más historia para mirar, así que tienen que estar primeros y no perdidos entre todos.
 - **Descartaste:** botones con los 5 más hechos arriba del buscador (B) y una pantalla nueva "Tus ejercicios" con el último peso que lleve al gráfico (C).
 - **Decidió la IA sin preguntarte:** el orden alfabético a igual cantidad de semanas; que el título solo se vea antes de escribir; que la lista no se corte en los primeros.
+
+### 158. La semana se cierra solo desde Inicio
+- **Fecha:** 2026-11-29
+- **Decisión:** la pantalla de fin del día (decisión 154) tiene siempre un solo botón, "Cerrar", también el último día de la semana. "Cerrar semana" queda solo en Inicio, en la tarjeta "Semana completada" (con su confeti), y al final de Entrenar. Cierra el pendiente de la 154 y deja sin efecto definitivo la parte de la 133 que ponía "Cerrar semana" en el modo entrenar. Sin cambios de código.
+- **Origen:** elegida entre dos opciones: solo desde Inicio (A) o también un botón "Cerrar semana" en la pantalla de fin del día del último día (B). Elegiste la A.
+- **Por qué:** *(borrador IA)* La pantalla de fin del día queda igual todos los días, la semana se cierra siempre desde el mismo lugar y el comentario de la semana ("¿Cómo te sentiste?") se escribe con calma, no en medio del festejo. Dos lugares para lo mismo ya habían terminado en festejos repetidos (decisiones 133 y 154).
+- **Descartaste:** los dos botones en el fin del día del último día ("Cerrar semana" y "Cerrar").
 
 ## Decisiones abiertas
 
