@@ -90,6 +90,7 @@ Nutrición, wearables, video y consejos médicos. La app pide aceptar el aviso l
 | shadcn/ui + Tailwind CSS | Componentes de la interfaz, con el estilo propio "Disco" |
 | Next.js + TypeScript | Frontend |
 | pytest | Tests automáticos del backend |
+| Vitest + Playwright | Tests del frontend: funciones puras (Vitest) y recorridos de pantallas en un navegador de verdad (Playwright) |
 | Docker Compose | Entornos de desarrollo y producción en contenedores |
 | Cloudflare Workers AI | IA que arma la rutina (modelo `@cf/openai/gpt-oss-120b`, plan gratuito sin tarjeta): respuestas en JSON validadas con Pydantic, con topes de uso diarios y por minuto que se aplican antes de cada llamada |
 | Gemini | Embeddings del catálogo de ejercicios (`gemini-embedding-001`, se calculan una sola vez al indexar) y alternativa de IA con `AI_PROVIDER=gemini` |
@@ -114,6 +115,7 @@ spotter/
 │   ├── src/components/       # Componentes compartidos (asistentes, discos, mapa muscular, radar...) y ui/ (shadcn)
 │   ├── src/lib/              # Tipos de la API, apiFetch (sesión) y funciones de formato
 │   ├── src/proxy.ts          # Redirige a /login si no hay sesión
+│   ├── e2e/                  # Tests de pantallas con Playwright
 │   ├── Dockerfile            # Imagen de desarrollo
 │   └── Dockerfile.prod       # Imagen de producción
 ├── docs/                     # Flujo, modelo de datos y backlog
@@ -202,6 +204,16 @@ docker compose -f docker-compose.dev.yml run --rm --no-deps backend python -m py
 ```
 
 Son 742 tests. Usan una base SQLite en memoria y una IA simulada: no necesitan PostgreSQL ni gastan cuota de la IA.
+
+### Tests de pantallas (Playwright)
+
+Un navegador de verdad recorre la app: iniciar sesión, "Serie hecha" con el descanso, el fin del día y cerrar la semana. Cada test crea un usuario descartable (`backend/app/scripts/e2e_usuario.py`, que se niega a correr en producción) y lo borra al terminar; ninguno llama a la IA. Con el entorno de desarrollo levantado, desde `frontend/` en tu PC (la primera vez, `npm ci`):
+
+```bash
+npm run e2e
+```
+
+Usa el Edge instalado en Windows. En GitHub Actions corren contra la app compilada, con Postgres y el backend levantados en el mismo trabajo.
 
 ## Documentación
 

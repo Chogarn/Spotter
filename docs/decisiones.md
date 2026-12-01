@@ -13,7 +13,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
 - **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
-- **Despliegue y calidad:** 113 a 115, 127, 147.
+- **Despliegue y calidad:** 113 a 115, 127, 147, 159.
 
 ## Decisiones
 
@@ -1080,7 +1080,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Decisión:** el repo tiene `.github/workflows/ci.yml`: en cada push y pull request, GitHub corre en una computadora limpia los tests del backend (`pytest`) y, en el frontend, `next typegen`, `tsc --noEmit`, `npm run lint` y `npm test` (Vitest, con tests de funciones puras de `src/lib`: `filas.test.ts` y `format.test.ts`). Si algo se rompe, el commit queda con una ✗ roja. Es la tarea #35. Se subió `@types/node` de la 20 a la 24 (Vitest la pedía y el proyecto corre con Node 24).
 - **Origen:** tuya (el profesor te habló de una herramienta de GitHub que revisa el código antes de los push para que no se rompa; elegiste construirla).
 - **Por qué:** una ✓ o ✗ automática avisa enseguida si lo subido rompió algo, sin depender de acordarse de correr los tests, y Vercel despliega solo con cada push a `main`.
-- **Descartaste:** por ahora, los tests de pantallas completas (iniciar sesión, "Día completado"): son más caros y se rompen más; un hook local antes del push (otra herramienta).
+- **Descartaste:** por ahora, los tests de pantallas completas (iniciar sesión, "Día completado"): son más caros y se rompen más (se sumaron después, decisión 159); un hook local antes del push (otra herramienta).
 - **Ojo:** GitHub Actions corre **después** de subir, no antes: avisa, pero el código ya llegó a `main`. Para que frene antes haría falta trabajar con pull requests. No se probó todavía en GitHub: el primer push dirá si algo falla en un entorno limpio.
 
 ### 148. "Cerrar sesión" lleva a la Bienvenida
@@ -1170,6 +1170,15 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Origen:** elegida entre dos opciones: solo desde Inicio (A) o también un botón "Cerrar semana" en la pantalla de fin del día del último día (B). Elegiste la A.
 - **Por qué:** *(borrador IA)* La pantalla de fin del día queda igual todos los días, la semana se cierra siempre desde el mismo lugar y el comentario de la semana ("¿Cómo te sentiste?") se escribe con calma, no en medio del festejo. Dos lugares para lo mismo ya habían terminado en festejos repetidos (decisiones 133 y 154).
 - **Descartaste:** los dos botones en el fin del día del último día ("Cerrar semana" y "Cerrar").
+
+### 159. Tests de pantallas con Playwright, también en el CI
+- **Fecha:** 2026-11-30
+- **Decisión:** un navegador de verdad (Playwright) recorre la app entera, con el frontend, el backend y la base, en 5 tests de `frontend/e2e/`: iniciar sesión (bien, y con la contraseña mal), "Serie hecha" guarda la serie y arranca solo el descanso (decisión 155), terminar el día muestra el fin del día y "Cerrar" lo cierra (decisión 154), y con todos los días hechos la semana se cierra desde Inicio (decisión 158). Cada test crea su propio usuario descartable con `app/scripts/e2e_usuario.py` (perfil completo, aviso legal aceptado y una semana activa de 2 días con 1 ejercicio de 2 series) y lo borra al terminar; el script se niega a correr en producción y solo borra correos `@e2e.spotter.test`. Ninguno llama a la IA. Corren con `npm run e2e` contra el Docker de desarrollo (con el Edge de Windows) y en un trabajo nuevo del CI, "Pantallas (Playwright)", que levanta Postgres con pgvector, el backend y el frontend compilado. Es la parte de tests de pantallas del plan a 30 días (#41) que la decisión 147 había dejado para después.
+- **Origen:** elegida entre opciones: Playwright contra la app real o Testing Library con la API simulada (elegiste Playwright), y en el CI o solo a mano (elegiste también en el CI).
+- **Por qué:** *(borrador IA)* Los tests de funciones puras no ven si el frontend y el backend encajan; un recorrido real, como lo hace una persona, sí. Playwright ya se usaba para grabar el video de la demo, y en el CI avisa en cada push si algo de estos flujos se rompió.
+- **Descartaste:** Testing Library con la API simulada (más rápido, pero hay que simular el router de Next y no prueba que las dos partes encajen); correrlos solo a mano.
+- **Decidió la IA sin preguntarte:** que el script viva en el backend; los 2 días chicos de la cuenta de prueba; que los demás tests entren por la API y no por el formulario; la pantalla de celular (390 × 844); que se corran de a uno, con esperas largas por la compilación de desarrollo, y con un reintento en el CI; que el CI guarde el informe por 7 días si algo falla; `@playwright/test` fijado en la 1.65.1.
+- **Ojo:** en tu compu, la primera vez hace falta `npm ci` dentro de `frontend/` (en Windows); los 5 tests tardan alrededor de 1 minuto. El trabajo del CI suma unos minutos por push y **no se probó todavía en GitHub**.
 
 ## Decisiones abiertas
 
