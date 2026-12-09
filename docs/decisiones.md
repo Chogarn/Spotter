@@ -1178,7 +1178,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** *(borrador IA)* Los tests de funciones puras no ven si el frontend y el backend encajan; un recorrido real, como lo hace una persona, sí. Playwright ya se usaba para grabar el video de la demo, y en el CI avisa en cada push si algo de estos flujos se rompió.
 - **Descartaste:** Testing Library con la API simulada (más rápido, pero hay que simular el router de Next y no prueba que las dos partes encajen); correrlos solo a mano.
 - **Decidió la IA sin preguntarte:** que el script viva en el backend; los 2 días chicos de la cuenta de prueba; que los demás tests entren por la API y no por el formulario; la pantalla de celular (390 × 844); que se corran de a uno, con esperas largas por la compilación de desarrollo, y con un reintento en el CI; que el CI guarde el informe por 7 días si algo falla; `@playwright/test` fijado en la 1.65.1.
-- **Ojo:** en tu compu, la primera vez hace falta `npm ci` dentro de `frontend/` (en Windows); los 5 tests tardan alrededor de 1 minuto. El trabajo del CI suma unos minutos por push y **no se probó todavía en GitHub**.
+- **Ojo:** en tu compu, la primera vez hace falta `npm ci` dentro de `frontend/` (en Windows); los 5 tests tardan alrededor de 1 minuto. El trabajo del CI pasó en verde en GitHub el 2026-12-01, al primer push: tarda unos 2 min 30 s, corre en paralelo con los otros dos y los 5 tests, 11 s.
 
 ## Decisiones abiertas
 
