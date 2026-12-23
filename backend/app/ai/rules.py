@@ -159,7 +159,7 @@ def direct_sets_by_day(routine: RoutineProposal) -> list[dict[Muscle, int]]:
     return days
 
 
-def _day_label(routine: RoutineProposal) -> list[int]:
+def day_label(routine: RoutineProposal) -> list[int]:
     """El número de día (Día 1, 2...) de cada día de fuerza, en el mismo orden que `direct_sets_by_day`."""
     return [
         number
@@ -172,7 +172,7 @@ def distribution_issues(routine: RoutineProposal) -> list[str]:
     """Decisión 90: las series de cada grupo grande tienen que repartirse parejo entre los días, y los
     músculos chicos no completan un día. Devuelve los problemas, dichos para la IA y para el usuario."""
     per_day = direct_sets_by_day(routine)
-    labels = _day_label(routine)
+    labels = day_label(routine)
     issues: list[str] = []
 
     for muscle in BIG_GROUPS:
@@ -410,6 +410,24 @@ def catalog_problems(routine: RoutineProposal, extra_names: Iterable[str] = ()) 
     return problems
 
 
+def days_off_reference(routine: RoutineProposal, goal: Goal, level: Level) -> list[tuple[int, float]]:
+    """Los días cuya duración estimada (R34) se aleja de la referencia (R18), con sus minutos."""
+    reference = reference_minutes(goal, level)
+    if not reference:
+        return []
+    low, high = reference
+    off: list[tuple[int, float]] = []
+    for number, day in enumerate(routine.days, start=1):
+        if all(e.kind == ExerciseKind.CARDIO for e in day.exercises):
+            continue  # un día solo de cardio no tiene referencia de duración
+        minutes = estimate_day_minutes(day)
+        if goal == Goal.PERDER_GRASA:  # R18: 60 min de fuerza, más el cardio
+            minutes -= day_cardio_minutes(day)
+        if minutes > high + DURATION_TOLERANCE_MINUTES or minutes < low - DURATION_TOLERANCE_MINUTES:
+            off.append((number, minutes))
+    return off
+
+
 def validate_routine(
     routine: RoutineProposal,
     goal: Goal,
@@ -472,27 +490,14 @@ def validate_routine(
 
     # Decisión 90: `minutes` se conserva solo para compatibilidad; R18 es referencia y no límite.
     reference = reference_minutes(goal, level)
-    if reference:
+    for number, minutes_day in days_off_reference(routine, goal, level):
         low, high = reference
-        for number, day in enumerate(routine.days, start=1):
-            if all(e.kind == ExerciseKind.CARDIO for e in day.exercises):
-                continue  # un día solo de cardio no tiene referencia de duración
-            minutes_day = estimate_day_minutes(day)
-            if goal == Goal.PERDER_GRASA:  # R18: 60 min de fuerza, más el cardio
-                minutes_day -= sum(
-                    s.duration_minutes or 0
-                    for e in day.exercises
-                    if e.kind == ExerciseKind.CARDIO
-                    for s in e.sets
-                )
-            tolerance = DURATION_TOLERANCE_MINUTES
-            if minutes_day > high + tolerance or minutes_day < low - tolerance:
-                warn(
-                    "R34",
-                    f"El Día {number} dura unos {round(minutes_day)} min y "
-                    f"la referencia es "
-                    f"{low if low == high else f'{low} a {high}'}.",
-                )
+        warn(
+            "R34",
+            f"El Día {number} dura unos {round(minutes_day)} min y "
+            f"la referencia es "
+            f"{low if low == high else f'{low} a {high}'}.",
+        )
     return result
 
 

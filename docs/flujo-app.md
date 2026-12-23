@@ -85,7 +85,7 @@ El perfil muestra una **franja oscura** con el nombre y el correo, y tarjetas co
 Al empezar una rutina nueva, el primer paso del asistente es **"¿Quién arma tu rutina?"**: "Que la arme la IA" o "Armarla yo" (y "Seguir con la que dejaste", si hay un borrador en ese aparato). Con "Armarla yo" se eligen objetivo, nivel y días, sin estructura, y se abre `/rutina/armar`:
 - **Un día por vez**, con flechas y barras (verde el que ya tiene ejercicios). Cada ejercicio se puede subir, bajar, editar o quitar, y tiene su ⓘ con "Cómo hacerlo".
 - **Agregar ejercicio:** buscador y filtro por músculo sobre el catálogo del nivel de la persona o menor. Después se cargan series, repeticiones (o minutos o segundos), peso opcional y descanso.
-- **Revisar rutina:** pide al menos un ejercicio por día y abre la vista previa, con **Seguir editando** y **Aceptar**. Las reglas de entrenamiento salen en la pestaña **Avisos** (solo en la rutina propia) y no bloquean.
+- **Revisar rutina:** pide al menos un ejercicio por día y abre la vista previa, con **Seguir editando** y **Aceptar**. Las reglas de entrenamiento salen en la pestaña **Avisos** (solo en la rutina propia), una línea por tema con los días o músculos juntos, y no bloquean.
 - **Descartar rutina** borra lo armado, con confirmación.
 
 No llama a la IA. La semana 2 la propone la IA, como en cualquier rutina.

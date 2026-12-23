@@ -8,7 +8,32 @@ from app.ai.catalog import MUSCLE_TEXT, CatalogExercise, how_to_text, load_catal
 from app.ai.history import load_step
 from app.ai.retrieve import LEVEL_ORDER
 from app.ai.routine import DayProposal, ExerciseProposal, RoutineProposal, SetProposal
-from app.ai.rules import GROUP_VOLUME, Issue, split_issues, validate_routine
+from app.ai.rules import (
+    BIG_GROUPS,
+    CAPPED_COMPLEMENT,
+    CARDIO_DAY_MAX,
+    CARDIO_DAY_MIN,
+    GROUP_VOLUME,
+    MAX_COMPLEMENT_SETS_PER_DAY,
+    MAX_SETS_PER_MUSCLE_DAY,
+    MAX_SPREAD_BETWEEN_DAYS,
+    MAX_SPREAD_PER_MUSCLE,
+    MIN_DAYS_PER_BIG_GROUP,
+    MIN_EXERCISES_PER_DAY,
+    SETS_PER_EXERCISE,
+    STRENGTH_KINDS,
+    VOLUME_GOALS,
+    Issue,
+    day_label,
+    cardio_day_issues,
+    counted_exercises,
+    day_cardio_minutes,
+    days_off_reference,
+    direct_sets_by_day,
+    reference_minutes,
+    split_issues,
+    validate_routine,
+)
 from app.ai.splits import compatible_splits
 from app.enums import ExerciseKind, ExerciseRegion, Goal, Level, Muscle, RoutineSplit
 from app.schemas import ManualDayIn, ManualExerciseIn
@@ -92,29 +117,136 @@ def build_routine(days: list[ManualDayIn], level: Level) -> RoutineProposal:
     return RoutineProposal(days=built)
 
 
-def manual_warnings(routine: RoutineProposal, goal: Goal, level: Level) -> list[Issue]:
-    """Las reglas de siempre, pero todas como aviso (decisión 160).
+def _days(items: list[tuple[int, object]]) -> str:
+    return ", ".join(f"Día {number} ({value})" for number, value in items)
 
-    Los avisos de volumen por grupo se juntan en uno o dos: a mano pueden salir los seis a la vez.
-    El de los pesos que faltan no va: es una corrección para la IA y acá el peso es opcional.
+
+def _distribution_warnings(routine: RoutineProposal) -> list[Issue]:
+    """El reparto (decisión 90), con los mismos límites que `distribution_issues` pero un aviso por
+    problema y no uno por músculo."""
+    strength = [
+        (number, sets) for number, sets in zip(day_label(routine), direct_sets_by_day(routine), strict=True)
+    ]
+    once, uneven, over = [], [], []
+    for muscle in BIG_GROUPS:
+        name = MUSCLE_TEXT[muscle]
+        worked = [sets[muscle] for _, sets in strength if sets.get(muscle, 0) > 0]
+        if not worked:
+            continue
+        if max(worked) > MAX_SETS_PER_MUSCLE_DAY:
+            over.append(name)
+        if len(strength) >= 3 and len(worked) < MIN_DAYS_PER_BIG_GROUP:
+            once.append(name)
+        elif max(worked) - min(worked) > MAX_SPREAD_PER_MUSCLE:
+            uneven.append(name)
+
+    messages = []
+    if once:
+        messages.append(
+            f"Se trabajan un solo día: {', '.join(once)}. Conviene repartirlos en al menos "
+            f"{MIN_DAYS_PER_BIG_GROUP} días."
+        )
+    if uneven:
+        messages.append(f"Con series desparejas entre los días: {', '.join(uneven)}.")
+    if over:
+        messages.append(f"Con más de {MAX_SETS_PER_MUSCLE_DAY} series en un mismo día: {', '.join(over)}.")
+    totals = [(number, sum(sets.get(m, 0) for m in BIG_GROUPS)) for number, sets in strength]
+    if totals:
+        most, least = max(totals, key=lambda x: x[1]), min(totals, key=lambda x: x[1])
+        if most[1] - least[1] > MAX_SPREAD_BETWEEN_DAYS:
+            messages.append(
+                f"Hay días mucho más cargados que otros: Día {most[0]} ({most[1]} series de músculos "
+                f"grandes) y Día {least[0]} ({least[1]})."
+            )
+    small = [(number, sum(sets.get(m, 0) for m in CAPPED_COMPLEMENT)) for number, sets in strength]
+    small = [(number, n) for number, n in small if n > MAX_COMPLEMENT_SETS_PER_DAY]
+    if small:
+        messages.append(
+            f"Con más de {MAX_COMPLEMENT_SETS_PER_DAY} series de músculos chicos en el día: {_days(small)}."
+        )
+    return [Issue("Reparto", m) for m in messages]
+
+
+def _exercise_count_warnings(routine: RoutineProposal) -> list[Issue]:
+    """Decisión 126 (masa y fuerza): los días cortos en un aviso y las series en otro."""
+    low, high = SETS_PER_EXERCISE
+    strength_days = [
+        (number, [e for e in day.exercises if e.kind in STRENGTH_KINDS], day)
+        for number, day in enumerate(routine.days, start=1)
+    ]
+    short = [
+        (number, counted_exercises(day))
+        for number, exercises, day in strength_days
+        if exercises and counted_exercises(day) < MIN_EXERCISES_PER_DAY
+    ]
+    wrong = dict.fromkeys(
+        e.name for _, exercises, _ in strength_days for e in exercises if not low <= len(e.sets) <= high
+    )
+    issues = []
+    if short:
+        issues.append(
+            Issue(
+                "Volumen",
+                f"Con menos de {MIN_EXERCISES_PER_DAY} ejercicios de fuerza, sin contar abdominales: {_days(short)}.",
+            )
+        )
+    if wrong:
+        issues.append(Issue("Volumen", f"Con menos de {low} o más de {high} series: {', '.join(wrong)}."))
+    return issues
+
+
+def manual_warnings(routine: RoutineProposal, goal: Goal, level: Level) -> list[Issue]:
+    """Las reglas de siempre, pero todas como aviso y uno solo por tema (decisión 160).
+
+    Las reglas miran cada día y cada músculo por separado, porque así se le corrige a la IA: a mano
+    eso llena la pantalla. El de los pesos que faltan no va: acá el peso es opcional.
     """
     result = validate_routine(routine, goal, level)
-    issues = [i for i in result.errors + result.warnings if i.muscle is None and i.rule != "Peso"]
-    volume = GROUP_VOLUME.get(goal)
-    if volume is None:
-        return issues
-    rule, low, high = volume
-    grouped = [i for i in result.warnings if i.muscle is not None and i.sets]  # 0 series: lo dice R1
+    cardio_messages = set(cardio_day_issues(routine))
+    grouped_rules = {"Peso", "Reparto", "Volumen", "R34"}
+    issues = [
+        i
+        for i in result.errors + result.warnings
+        if i.muscle is None and i.rule not in grouped_rules and i.message not in cardio_messages
+    ]
 
-    def listed(items: list[Issue]) -> str:
-        return ", ".join(f"{MUSCLE_TEXT[i.muscle]} ({i.sets:g})".replace(".", ",") for i in items)
+    if goal in GROUP_VOLUME:
+        rule, low, high = GROUP_VOLUME[goal]
+        by_group = [i for i in result.warnings if i.muscle is not None and i.sets]  # 0 series: lo dice R1
 
-    below = [i for i in grouped if i.sets < low]
-    above = [i for i in grouped if i.sets > high]
-    if below:
-        issues.append(Issue(rule, f"Con menos de {low} series por semana: {listed(below)}."))
-    if above:
-        issues.append(Issue(rule, f"Con más de {high} series por semana: {listed(above)}."))
+        def listed(items: list[Issue]) -> str:
+            return ", ".join(f"{MUSCLE_TEXT[i.muscle]} ({i.sets:g})".replace(".", ",") for i in items)
+
+        below = [i for i in by_group if i.sets < low]
+        above = [i for i in by_group if i.sets > high]
+        if below:
+            issues.append(Issue(rule, f"Con menos de {low} series por semana: {listed(below)}."))
+        if above:
+            issues.append(Issue(rule, f"Con más de {high} series por semana: {listed(above)}."))
+
+    issues += _distribution_warnings(routine)
+    if goal in VOLUME_GOALS:
+        issues += _exercise_count_warnings(routine)
+
+    off = days_off_reference(routine, goal, level)
+    if off:
+        low, high = reference_minutes(goal, level)
+        reference = f"{low}" if low == high else f"{low} a {high}"
+        fuerza = " de fuerza" if goal == Goal.PERDER_GRASA else ""
+        issues.append(
+            Issue(
+                "R34",
+                f"Lejos de los {reference} min{fuerza} de referencia: "
+                f"{_days([(n, f'~{round(m)} min') for n, m in off])}.",
+            )
+        )
+    if goal in (Goal.PERDER_GRASA, Goal.MANTENERME_ACTIVO) and cardio_messages:
+        minutes = [(n, day_cardio_minutes(day)) for n, day in enumerate(routine.days, start=1)]
+        out = [(n, f"{m} min") for n, m in minutes if not CARDIO_DAY_MIN <= m <= CARDIO_DAY_MAX]
+        rule = "R17" if goal == Goal.PERDER_GRASA else "R25"
+        issues.append(
+            Issue(rule, f"El cardio va de {CARDIO_DAY_MIN} a {CARDIO_DAY_MAX} min por día: {_days(out)}.")
+        )
     return issues
 
 

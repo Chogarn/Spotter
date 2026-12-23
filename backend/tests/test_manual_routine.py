@@ -1,7 +1,11 @@
 """La rutina que arma la persona (decisión 160)."""
 
 from app.ai.catalog import load_catalog
+from app.ai.manual import build_routine, manual_warnings
+from app.ai.rules import validate_routine
+from app.enums import Goal, Level
 from app.models import AiCall, PlanProposal, Routine, WeekPlan
+from app.schemas import ManualRoutineIn
 from test_proposals import (  # noqa: F401  (fixtures y ayudas del flujo de propuestas)
     api,
     con_perfil,
@@ -93,6 +97,34 @@ def test_las_reglas_avisan_pero_no_bloquean(api):
     assert "pecho (3)" in volumen[0] and "espalda" not in volumen[0]
     assert "Peso" not in por_regla  # el peso es opcional
     assert api.post(f"/proposals/{cuerpo['id']}/accept").status_code == 200
+
+
+def test_los_avisos_van_agrupados_por_tema():
+    """Uno por tema, no uno por día o por músculo, y ningún problema de las reglas se pierde."""
+    cardio = next(c.id for c in load_catalog() if c.kind.value == "cardio")
+    semanas = {
+        "un ejercicio por día": [[item(i)] for i in SEIS[:3]],
+        "todo junto el día 1": [[item(i, sets=6) for i in SEIS], [item(SEIS[0])], [item(cardio, sets=1, amount=60)]],
+        "un músculo muy cargado": [[item(SEIS[0], sets=10), item(SEIS[1])]] * 3,
+        "completa": [[item(i) for i in SEIS]] * 3,
+    }
+    for nombre, dias in semanas.items():
+        for goal in Goal:
+            pedida = ManualRoutineIn(goal=goal, level="avanzado", days=[{"exercises": d} for d in dias])
+            armada = build_routine(pedida.days, pedida.level)
+            avisos = manual_warnings(armada, goal, pedida.level)
+            original = validate_routine(armada, goal, pedida.level)
+            caso = (nombre, goal.value, [a.message for a in avisos])
+
+            esperadas = {i.rule for i in original.errors + original.warnings} - {"Peso"}
+            assert {a.rule for a in avisos} == esperadas, caso
+            for rule in ("R1", "R17", "R34"):
+                assert sum(a.rule == rule for a in avisos) <= 1, caso
+            assert len(avisos) <= 8, caso
+
+    corta = build_routine(ManualRoutineIn(goal="masa", level="avanzado", days=[
+        {"exercises": d} for d in semanas["un ejercicio por día"]]).days, Level.AVANZADO)
+    assert len(manual_warnings(corta, Goal.MASA, Level.AVANZADO)) == 4
 
 
 def test_el_titulo_del_dia_sale_de_los_musculos(api):
