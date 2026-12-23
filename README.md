@@ -13,7 +13,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_+_pgvector-4169E1?logo=postgresql&logoColor=white)
 ![Cloudflare Workers AI](https://img.shields.io/badge/Cloudflare_Workers_AI-plan_gratuito-F38020?logo=cloudflare&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel_+_Neon-000000?logo=vercel&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-742_con_pytest-2E9E5B)
+![Tests](https://img.shields.io/badge/tests-781_con_pytest-2E9E5B)
 
 | La IA propone la semana | Modo entrenar | Inicio | Mapa muscular |
 |:---:|:---:|:---:|:---:|
@@ -46,6 +46,7 @@ El proyecto se construye por etapas. Hoy funciona de punta a punta:
 - **Cuenta:** registro con correo verificado, inicio de sesión con la casilla "Recordarme" (sesión de 30 días o de 12 horas), recuperar la contraseña, cambiar la contraseña y el correo, y borrar la cuenta. La sesión es un JWT en una cookie `httpOnly` y las contraseñas llevan hash argon2.
 - **Perfil** en dos pestañas (Perfil y Cuenta): cada dato se edita por separado.
 - **Generar rutina** con vista previa, avisos de las reglas, aceptar o descartar, y cambiar un ejercicio sin IA. Una sola generación a la vez, con topes de uso de la IA que se aplican antes de cada llamada. Si algo falla, una pantalla explica el motivo (la IA no respondió, se llegó al tope por minuto o del día, o la rutina no cumplió las reglas) y cuándo se puede probar de nuevo.
+- **Armarla yo:** en lugar de la IA, la persona elige los ejercicios del catálogo para su primera semana. Las reglas avisan pero no bloquean, y desde la segunda semana propone la IA.
 - **Inicio, Entrenar y Rutinas:** la semana en curso, el modo entrenar con reloj de descanso, las rutinas con sus semanas y días (mirar sin registrar) y reabrir semanas o días cerrados.
 - **Semana nueva:** al continuar una rutina, la IA lee lo planificado frente a lo real (con una señal por ejercicio: superó, cumplió o no llegó) y el comentario de cierre, y propone la siguiente. Sube la carga si superaste lo planificado, la mantiene si no llegaste y, si el comentario cuenta fatiga o cargas altas, baja un escalón: el peso lo calcula el código, no la IA.
 - **Progreso:** resúmenes por día, semana, mes y año (con "Cómo te fue": superaste, cumpliste, no llegaste o subiste y bajaste en cada ejercicio, y números que se tocan para ver su gráfico), radar de músculos, mapa muscular sobre el cuerpo, evolución por ejercicio, calendario y seguimiento del peso con IMC. Solo se continúa la rutina más reciente.
@@ -203,7 +204,7 @@ Las dependencias de desarrollo (pytest) están en `backend/requirements-dev.txt`
 docker compose -f docker-compose.dev.yml run --rm --no-deps backend python -m pytest -q
 ```
 
-Son 742 tests. Usan una base SQLite en memoria y una IA simulada: no necesitan PostgreSQL ni gastan cuota de la IA.
+Son 781 tests. Usan una base SQLite en memoria y una IA simulada: no necesitan PostgreSQL ni gastan cuota de la IA.
 
 ### Tests de pantallas (Playwright)
 

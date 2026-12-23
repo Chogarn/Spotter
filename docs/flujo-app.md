@@ -8,7 +8,7 @@ Este documento describe cómo se usa la aplicación de principio a fin. Es la ba
 
 1. La persona se **registra** con su nombre, correo y contraseña; la app le manda un enlace por correo y, **al tocarlo, se crea la cuenta** y entra directo al asistente del perfil (decisión 81). Si olvida la contraseña, "¿Olvidaste tu contraseña?" le manda otro enlace a su correo verificado para elegir una nueva.
 2. Completa su **perfil** en un asistente de una pregunta por pantalla (nombre, fecha de nacimiento, peso, altura, sexo, limitaciones y aviso legal).
-3. Toca **"Generar rutina"**: en el asistente, al empezar una rutina nueva elige objetivo, nivel, días y estructura (split); al continuar puede ajustar días y split compatibles. La IA arma esa semana. No hay un camino para cargar una rutina propia (decisión 40).
+3. Toca **"Generar rutina"**: en el asistente, al empezar una rutina nueva elige objetivo, nivel, días y estructura (split); al continuar puede ajustar días y split compatibles. La IA arma esa semana. La primera semana también la puede armar la persona (ver "Armarla yo", decisión 160).
 4. Revisa la propuesta (un día por vez) y la **acepta o la descarta**. Al aceptar, la semana queda activa.
 5. La semana se organiza en días: **Día 1, Día 2, Día 3**... La persona entrena a su ritmo: desde Inicio o Entrenar toca **"Empezar día N"** y avanza un ejercicio a la vez.
 6. En cada día marca lo que hizo (o corrige lo realizado) y cierra con **"Día completado"**, que la lleva a Inicio.

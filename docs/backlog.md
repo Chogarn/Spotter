@@ -50,7 +50,7 @@ Columnas del tablero: Todo, In Progress y Done (la columna "Esta semana" se quit
 - [x] ~~Esfuerzo por serie (1 a 10) al editar lo realizado~~ **No se hace** (decisión 74): el esfuerzo se deduce comparando peso y repeticiones; el dolor va en el comentario al cerrar la semana `backend` `frontend` (#48)
 - [x] Catálogo de ejercicios para la IA (RAG): la IA arma la semana solo con los **127 ejercicios** de `backend/app/ai/exercises.json` (117 aprobados el 2026-10-14 y 7 de aductores, antebrazo y tibial del 2026-10-26, que esperan su aprobación). Embeddings de Gemini en PostgreSQL con pgvector, recuperación por nivel y similitud, y el código rechaza lo que no esté en el catálogo. Decisión 58. El profesor dio el OK (2026-10-26): solo preguntó qué se usaba; hay que saber decir que se usan los embeddings de Google `backend` `ia` (#52)
 - [x] ~~Semáforo de dolor (R31): zona y gravedad de 0 a 10 en la nota del día~~ **No se hace** (decisiones 71, 74 y 85): el dolor se informa en el comentario al cerrar la semana. Las marcas viejas de #63 se conservan en la base, pero R31 ya no recibe esos valores `backend` `frontend` `ia` (#51)
-- ~~Elegir camino A o B al empezar (#43) y formulario de rutina actual, camino B (#44)~~ **No se hacen**: se descartó el camino B (decisión 40); el nivel y el objetivo se eligen al generar
+- ~~Elegir camino A o B al empezar (#43) y formulario de rutina actual, camino B (#44)~~ **No se hicieron así**: el camino B se descartó (decisión 40) y volvió el 2026-12-23 como "Armarla yo" (decisión 160, #72, hecha); el nivel y el objetivo se eligen al generar
 - [x] Refactor y mejoras de UX: shadcn/ui y Tailwind en versión básica (sin estilos propios todavía), con componentes compartidos para el error y el recuadro de confirmación. Decisión 38; probado en una copia temporal `frontend` (#31)
 - [x] Diseño "Disco" (tema): colores de los discos, fuentes Barlow y Barlow Condensed, variables de shadcn en `globals.css` y modo oscuro. Decisión 41 `frontend` (#53)
 - [x] Navegación y pantalla Entrenar: barra fija abajo (Entrenar, Rutinas y Perfil), portada "Entrenar" con el próximo día y el progreso en discos, "Cerrar semana" al final de Entrenar y "Cerrar sesión" en el Perfil. Decisiones 42 y 44. Depende de #53 `frontend` (#54)
@@ -234,7 +234,7 @@ La definición completa de cada una está en su issue de GitHub.
 | ~~Modo entrenar (#57)~~ | Hecho: "Empezar día N" en Entrenar, o "Entrenar serie por serie" en el día; `/semanas/{id}/dia/{n}/entrenar` | — |
 | ~~Día compacto y entrar al ejercicio (#58)~~ | Hecho: `/semanas/{id}/dia/{n}` y `.../entrenar?ejercicio=K`; la barra de navegación | — |
 | ~~Reloj de descanso (#59)~~ | Hecho: botón redondo junto a "Serie hecha", dentro del ejercicio; franja arriba de la barra | — |
-| ~~Elegir camino A o B (#43)~~ y ~~formulario de rutina actual (#44)~~ | No se hacen: se descartó el camino B (decisión 40) | — |
+| ~~Elegir camino A o B (#43)~~ y ~~formulario de rutina actual (#44)~~ | No se hicieron así: volvió como "Armarla yo" (decisión 160, #72, hecha) | — |
 | ~~Editar la semana a mano (#13)~~ | No se hace: el plan solo lo cambia la IA, con la semana nueva | — |
 
 **Decisiones pendientes del usuario:** ninguna abierta: el profesor aprobó el RAG de #52 (2026-10-26). (Cerradas el 2026-10-14, decisiones 59 a 64: series por ejercicio, R5b, R20/R24/R25, R30 "no implementada", avisos y ejercicios repetidos. Resueltos antes: los botones Cerrar semana y Generar, y que el plan no se edita a mano.)
