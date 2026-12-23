@@ -11,7 +11,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
-- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158.
+- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147, 159.
 
@@ -1199,6 +1199,15 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** *(borrador IA)* Quien ya entrena sabe qué ejercicios quiere hacer: así decide los suyos y la IA se ocupa de las semanas siguientes, con lo que hizo de verdad.
 - **Descartaste:** repetir o editar a mano las semanas siguientes sin la IA; que las reglas rechacen la rutina; ejercicios escritos a mano; editar la semana ya aceptada.
 - **Ojo:** la decisión 40 se había tomado por recomendación del profesor, así que conviene contarle el cambio. Armar la rutina no llama a la IA. En la semana 2 la IA está obligada a cubrir los 6 grupos grandes (R1): si a la rutina propia le falta alguno, puede agregarlo, y se ve en "Cambios" antes de aceptar.
+
+### 161. La tabla de series muestra lo hecho la semana anterior ("Antes")
+- **Fecha:** 2026-12-24
+- **Origen:** elegida entre opciones, con maqueta (idea 2 tomada de Myosin, plan a 30 días).
+- **Decisión:** en el modo entrenar, la tabla "Series · kilos y reps" (decisión 120) suma la columna **"Antes"**, solo para leer: lo realizado en esa misma serie la semana cerrada anterior de la rutina (kilos y repeticiones; minutos en el cardio; segundos en los isométricos; "× 12" si no llevaba peso). Una serie sin registrar o que no existía muestra "—". Si no hay con qué comparar (la primera semana de la rutina), **la columna no aparece**. La línea "Semana pasada" (#56), que ya no se veía en ninguna pantalla desde el 2026-11-02, no vuelve y su componente se borró.
+- **Por qué:** *(borrador IA)* Al cargar una serie sirve saber qué se hizo la vez anterior sin salir de la tabla; alineado en una columna se compara de un vistazo.
+- **Descartaste:** un renglón "Antes: 47,5 kg × 10" debajo de cada serie (deja las casillas más anchas, pero alarga la tabla); mostrar la columna con "—" en la primera semana.
+- **Decidió la IA sin preguntarte:** un ejercicio nuevo, que no estaba en la semana anterior, tampoco muestra la columna; con ella, la columna de reps es más angosta que la de kilos para que entre un peso como "102,5" a 360 px.
+- **Ojo:** sin cambios en el backend (`previous` ya llegaba). `TablaSeries.tsx` y `antesDeSerie` en `lib/format.ts`; lo prueban `format.test.ts` y `e2e/entrenar.spec.ts` (con la semana anterior simulada).
 
 ## Decisiones abiertas
 

@@ -190,12 +190,12 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
       - **Criterios:** los tres números coinciden con los del Resumen del día de Progreso para la misma sesión; un día de solo cardio no muestra "0 kg" (o lo resuelve como diga la maqueta aprobada); se ve bien a 360 px.
   - **Semana 3 (4 al 10/12): partir el backend y la columna "Antes".**
     - [ ] Partir `routers/weeks.py` (1.166 líneas al 2026-11-29), con los tests como red de seguridad.
-    - [ ] **Columna "Antes" en la tabla de series** (idea 2). `frontend` *(componente `TablaSeries.tsx`)*
+    - [x] **Columna "Antes" en la tabla de series** (idea 2). `frontend` *(componente `TablaSeries.tsx`)* — Hecho el 2026-12-24 (decisión 161): sin semana anterior la columna no aparece (en vez de "—" en todas).
       - **Para qué:** que en cada serie se vea lo que se hizo la semana anterior, para saber a qué apuntar sin mirar otra línea.
       - **Cómo se accede:** modo entrenar, "Series · kilos y reps" debajo de los discos.
       - **Qué ve:** una columna "Antes" en cada fila con lo realizado en esa serie la semana cerrada anterior de la rutina ("50 × 8"; en cardio, minutos; en isométricos, segundos) o "—" si no hay dato.
       - **Acciones:** ninguna nueva; la columna es solo de lectura.
-      - **Datos:** `previous` de `GET /weeks/{id}/days/{n}`, que ya llega (hoy lo usa la línea "Semana pasada", `SemanaPasada.tsx`); sin cambios en el backend.
+      - **Datos:** `previous` de `GET /weeks/{id}/days/{n}`, que ya llega; sin cambios en el backend.
       - **Antes de construir:** maqueta (si la línea "Semana pasada" se queda o sale del modo entrenar lo decide el usuario).
       - **Criterios:** la serie N muestra lo realizado en la serie N de la semana anterior; una serie que no existía antes muestra "—"; la primera semana de una rutina muestra "—" en todas; la tabla no se ensancha más que la pantalla a 360 px.
   - **Semana 4 (11 al 17/12): partir el modo entrenar y la ayuda.**
