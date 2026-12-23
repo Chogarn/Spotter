@@ -173,7 +173,7 @@ def _generate_proposal(
                     result.warnings += [
                         Issue(rule, message) for rule, message in weight_jump_warnings(routine, previous)
                     ]
-                return _save(db, user, routine, result, goal, level, routine_id, kind, days, minutes, split)
+                return save_proposal(db, user, routine, result.warnings, goal, level, routine_id, kind, days, minutes, split)
             # Decisión 90: el reparto de series se vuelve a pedir mientras queden intentos;
             # la duración es orientativa y solo produce un aviso.
             problems = [f"{i.rule}: {i.message}" for i in (result.errors or result.soft_issues)]
@@ -184,13 +184,14 @@ def _generate_proposal(
     raise GenerationFailed(problems)
 
 
-def _save(
-    db: Session, user: User, routine: RoutineProposal, result, goal: Goal, level: Level,
+def save_proposal(
+    db: Session, user: User, routine: RoutineProposal, warnings: list[Issue], goal: Goal, level: Level,
     routine_id: int | None,
     kind: ProposalKind = ProposalKind.GENERATE,
     days: int | None = None,
     minutes: int | None = None,
     split: RoutineSplit | None = None,
+    manual: bool = False,
 ) -> PlanProposal:
     # Queda una sola propuesta pendiente: las anteriores se descartan al llegar la nueva.
     now = datetime.now(timezone.utc)
@@ -218,7 +219,9 @@ def _save(
             # Dato histórico; la decisión 90 apagó la elección de minutos. Se guarda null en propuestas nuevas.
             "minutes": minutes,
             "split": split.value if split is not None else None,
-            "warnings": [{"rule": w.rule, "message": w.message} for w in result.warnings],
+            # La armó la persona (decisión 113).
+            "manual": manual,
+            "warnings": [{"rule": w.rule, "message": w.message} for w in warnings],
         },
     )
     db.add(proposal)

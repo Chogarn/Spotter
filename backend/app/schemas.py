@@ -165,6 +165,44 @@ class GenerateIn(BaseModel):
         return self
 
 
+class ManualExerciseIn(BaseModel):
+    """Un ejercicio elegido del catálogo, con todas sus series iguales (decisión 113)."""
+
+    catalog_id: str = Field(min_length=1, max_length=100)
+    sets: int = Field(ge=1, le=10)
+    # Repeticiones, minutos (cardio) o segundos (isométrico), según el ejercicio.
+    amount: int = Field(ge=1, le=600)
+    weight_kg: float | None = Field(default=None, gt=0, le=500)
+    rest_seconds: int = Field(default=0, ge=0, le=600)
+
+
+class ManualDayIn(BaseModel):
+    exercises: list[ManualExerciseIn] = Field(min_length=1, max_length=12)
+
+
+class ManualRoutineIn(BaseModel):
+    """La rutina nueva que armó la persona. Los días van en orden: Día 1, Día 2..."""
+
+    goal: Goal
+    level: Level
+    days: list[ManualDayIn] = Field(min_length=2, max_length=6)
+
+
+class CatalogExerciseOut(BaseModel):
+    """Un ejercicio que se puede elegir al armar la rutina."""
+
+    id: str
+    name: str
+    kind: str
+    primary_muscle: str
+    equipment: str
+    mechanic: str  # compuesto o accesorio: define el descanso con el que arranca
+    how_to: str
+    aliases: list[str]
+    # De a cuánto sube el peso; vacío si el ejercicio no lleva peso.
+    weight_step: float | None
+
+
 class WarningOut(BaseModel):
     rule: str
     message: str
@@ -231,6 +269,11 @@ class ProposalOut(BaseModel):
     # Duración estimada de cada día en minutos (R34), en el mismo orden que `routine.days`.
     day_minutes: list[int]
     warnings: list[WarningOut]
+    # La armó la persona (decisión 113), no la IA.
+    manual: bool = False
+    # Con qué se armó: hace falta para seguir editándola.
+    goal: Goal
+    level: Level
     # Solo al aceptar: qué quedó creado (la semana, su número y la rutina).
     week_id: int | None = None
     week_number: int | None = None

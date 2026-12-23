@@ -4,13 +4,20 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.ai.manual import selectable, weight_step
+from app.ai.plan_writer import normalize_name
 from app.db import get_db
 from app.deps import get_current_user
-from app.enums import ExerciseKind
+from app.enums import ExerciseKind, Level
 from app.models import Exercise, User, WeekPlan
 from app.routers.routines import best_of_week
 from app.routers.weeks import day_entries, routine_weeks
-from app.schemas import ExerciseOptionOut, ExerciseTimelineOut, TimelinePointOut
+from app.schemas import (
+    CatalogExerciseOut,
+    ExerciseOptionOut,
+    ExerciseTimelineOut,
+    TimelinePointOut,
+)
 
 router = APIRouter(prefix="/exercises", tags=["exercises"])
 
@@ -47,6 +54,25 @@ def list_exercises(
         for exercise, weeks in found.values()
     ]
     return sorted(options, key=lambda o: o.name.lower())
+
+
+@router.get("/catalog", response_model=list[CatalogExerciseOut])
+def list_catalog(level: Level, user: User = Depends(get_current_user)) -> list[CatalogExerciseOut]:
+    """Los ejercicios que se pueden elegir al armar la rutina propia (decisión 113)."""
+    return [
+        CatalogExerciseOut(
+            id=c.id,
+            name=c.name,
+            kind=c.kind.value,
+            primary_muscle=c.primary_muscle.value,
+            equipment=c.equipment.value,
+            mechanic=c.mechanic.value,
+            how_to=c.how_to,
+            aliases=c.aliases,
+            weight_step=weight_step(c),
+        )
+        for c in sorted(selectable(level), key=lambda c: normalize_name(c.name))
+    ]
 
 
 @router.get("/{exercise_id}/history", response_model=ExerciseTimelineOut)

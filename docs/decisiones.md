@@ -258,6 +258,7 @@ El inicio de sesión usa un JWT firmado con `JWT_SECRET` que el backend guarda e
 - **Ojo:** la cookie la lee el servidor de Next (`proxy.ts`), así que en producción el frontend y la API deben estar en el mismo sitio. El `proxy.ts` solo comprueba que haya cookie; la validez real la decide la API. Pasar la lectura de datos a Server Components de Next quedó para la Semana 4: hoy las pantallas siguen pidiendo los datos desde el navegador, con `credentials: "include"`.
 
 ### 40. Se descarta el camino B: la app solo crea la rutina, no mejora una existente
+*Reemplazada por la decisión 113: la persona también puede armar su rutina.*
 El usuario no carga la rutina que ya hace. Toda rutina la arma la IA desde cero con "Generar rutina" (nivel y objetivo al empezar), y de ahí en adelante se ajusta semana a semana. Se eliminó todo lo del camino B: el formulario de rutina actual (#44), la pantalla de elección de camino (#43), el tipo de propuesta `improve` y las columnas `week_plans.origin` y `week_plans.original_routine` (migración 0015).
 - **Origen:** tuya (2026-10-12).
 - **Por qué:** Por recomendación del profesor: me dijo que era mejor que la IA genere la rutina, y me pareció que sí, que era un buen esfuerzo.
@@ -792,6 +793,23 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** nada por ahora. **Quedan sin dividir, por recomendación de la IA que aceptaste:** cuádriceps (casi todos los ejercicios trabajan todas las partes), bíceps (el dibujo tiene una sola pieza y las cabezas no se distinguen por el ejercicio) e isquios (el reparto es desigual y poco claro).
 - **Decidió la IA sin preguntarte:** que la lateral y la medial del tríceps vayan juntas (no hay ejercicios que las separen) y que las piezas finas de abajo de los gemelos sean el sóleo (es lo que mejor encaja con el dibujo, pero no se pudo confirmar).
 - **Ojo:** etiquetas sin fuentes. Probado con tests del backend (618) y mirado en el navegador con un usuario descartable (ya borrado) en la espalda del hombre; **no se vio la espalda de mujer con estas partes, la vista de frente ni un celular**.
+
+### 113. La persona también puede armar su propia rutina
+- **Fecha:** 2026-12-23
+- **Origen:** tuya (retoma la idea original, decisión 2). Las cuatro condiciones de abajo son recomendaciones de la IA que aceptaste.
+- **Estado:** construida el 2026-12-23, con la maqueta aprobada.
+- **Decisión:** al empezar una rutina nueva se elige entre **"Que la arme la IA"** y **"Armarla yo"**. En la segunda, la persona elige los ejercicios de cada día y sus series, repeticiones (o minutos o segundos), peso y descanso. Reemplaza a la decisión 40 y abre una excepción a la 35, solo para la **primera semana** de la rutina y **antes de aceptarla**.
+  1. **La semana 2 la propone la IA**, a partir de lo realizado, como en cualquier rutina.
+  2. **Las reglas de entrenamiento avisan, no bloquean.** Solo bloquean un día vacío y una cantidad de días no permitida (R11 y R12).
+  3. **Solo ejercicios del catálogo**, del nivel de la persona o menor. No se escriben ejercicios libres.
+  4. **Una vez aceptada, no se edita:** igual que hoy, solo se edita lo realizado.
+  5. **Todas las series de un ejercicio son iguales**, y lo que queda a medias se guarda como **borrador en ese aparato** (7 días, por usuario).
+- **Cómo funciona:** se guarda como una propuesta pendiente más (`POST /proposals/manual`, con `manual: true` en `proposed_changes`, **sin migración**) y usa la misma vista previa y el mismo Aceptar. El catálogo elegible sale de `GET /exercises/catalog?level=`. Código: `ai/manual.py`, `rutina/armar/`, `components/armar/` y `lib/armar.ts`.
+- **Números con los que arranca cada ejercicio** (tabla propuesta por la IA y aprobada por vos): masa 3 × 10, fuerza 3 × 5, perder grasa 2 × 10 y mantenerme activo 3 × 10; descanso en compuestos de 2 min (3 min en fuerza) y de 90 s en accesorios e isométricos; isométricos 30 s; cardio 20 min. Respetan los rangos de R4, R8 y R25; el número exacto es una elección de diseño, no una regla. La persona los puede cambiar.
+- **Decidió la IA sin preguntarte:** no se pide la estructura (se deduce si los días coinciden con una conocida); un ejercicio no se repite en el mismo día; máximo 12 por día; el cardio se puede agregar con cualquier objetivo; el nombre del día sale de los músculos; "Cambiar ejercicio" no aparece en la rutina propia (se usa "Seguir editando").
+- **Por qué:** *(completar)*
+- **Descartaste:** repetir o editar a mano las semanas siguientes sin la IA; que las reglas rechacen la rutina; ejercicios escritos a mano; editar la semana ya aceptada.
+- **Ojo:** la decisión 40 se había tomado por recomendación del profesor, así que conviene contarle el cambio. Armar la rutina no llama a Gemini. En la semana 2 la IA está obligada a cubrir los 6 grupos grandes (R1): si a la rutina propia le falta alguno, puede agregarlo, y se ve en "Cambios" antes de aceptar.
 
 ## Decisiones abiertas
 

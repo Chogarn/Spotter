@@ -12,10 +12,12 @@ from app.ai.generate import (
     GenerationInProgress,
     ProfileMissing,
     generate_proposal,
+    save_proposal,
 )
 from app.ai.catalog import find
 from app.ai.changes import compare
 from app.ai.history import last_closed_week
+from app.ai.manual import ManualError, build_routine, infer_split, manual_warnings
 from app.ai.plan_writer import active_week, write_plan
 from app.ai.routine import RoutineProposal
 from app.ai.rules import allowed_days, estimate_day_minutes, validate_routine
@@ -31,6 +33,7 @@ from app.schemas import (
     AlternativeOut,
     ExerciseChangeOut,
     GenerateIn,
+    ManualRoutineIn,
     ProposalChangesOut,
     ProposalOut,
     SetShapeOut,
@@ -53,6 +56,9 @@ def to_out(proposal: PlanProposal) -> ProposalOut:
         split=RoutineSplit(changes["split"]) if changes.get("split") else None,
         day_minutes=[round(estimate_day_minutes(day)) for day in routine.days],
         warnings=[WarningOut(**w) for w in changes.get("warnings", [])],
+        manual=changes.get("manual", False),
+        goal=changes["goal"],
+        level=changes["level"],
     )
 
 
@@ -61,6 +67,15 @@ def get_own_proposal(db: Session, user: User, proposal_id: int) -> PlanProposal:
     if proposal is None or proposal.user_id != user.id:
         raise HTTPException(status_code=404, detail="No existe esa propuesta")
     return proposal
+
+
+def require_allowed_days(level: Level, days: int) -> None:
+    permitidos = allowed_days(level)  # R12 para principiantes, R11 para el resto
+    if days not in permitidos:
+        raise HTTPException(
+            status_code=422,
+            detail=f"Con nivel {level.value} se entrena de {permitidos[0]} a {permitidos[-1]} días por semana",
+        )
 
 
 def require_pending(proposal: PlanProposal) -> None:
@@ -89,12 +104,7 @@ def generate(
     else:
         if goal is None or level is None:
             raise HTTPException(status_code=422, detail="Falta el objetivo y el nivel")
-    permitidos = allowed_days(level)  # R12 para principiantes, R11 para el resto
-    if data.days not in permitidos:
-        raise HTTPException(
-            status_code=422,
-            detail=f"Con nivel {level.value} se entrena de {permitidos[0]} a {permitidos[-1]} días por semana",
-        )
+    require_allowed_days(level, data.days)
     split = data.split or (routine.split_type if data.routine_id is not None else None) or default_split(data.days, level, goal)
     compatible = compatible_splits(data.days, level, goal)
     if split not in compatible:
@@ -153,6 +163,32 @@ def generate(
                 f"Motivos: {motivos or 'la propuesta no cumplió la validación.'}"
             ),
         ) from None
+
+
+@router.post("/manual", response_model=ProposalOut, status_code=201)
+def create_manual(
+    data: ManualRoutineIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> ProposalOut:
+    """La rutina que armó la persona (decisión 113). Sin IA: queda pendiente, como las demás, y se
+    escribe en el plan recién al aceptarla. Las reglas de entrenamiento avisan pero no bloquean."""
+    if user.profile is None:
+        raise HTTPException(status_code=409, detail="Completá tu perfil primero")
+    if active_week(db, user.id) is not None:
+        raise HTTPException(status_code=409, detail="Ya tenés una semana activa")
+    require_allowed_days(data.level, len(data.days))
+    try:
+        routine = build_routine(data.days, data.level)
+    except ManualError as error:
+        raise HTTPException(status_code=422, detail=str(error)) from None
+    return to_out(
+        save_proposal(
+            db, user, routine, manual_warnings(routine, data.goal, data.level), data.goal, data.level,
+            routine_id=None, days=len(data.days), split=infer_split(routine, data.goal, data.level),
+            manual=True,
+        )
+    )
 
 
 # /pending va antes que /{proposal_id}, si no "pending" se tomaría como un id.
@@ -260,6 +296,8 @@ def swap_exercise(
     proposal = get_own_proposal(db, user, proposal_id)
     require_pending(proposal)
     changes = proposal.proposed_changes
+    if changes.get("manual"):
+        raise HTTPException(status_code=409, detail="Esta rutina la armaste vos: cambiala con Seguir editando")
     goal, level = Goal(changes["goal"]), Level(changes["level"])
     routine = RoutineProposal.model_validate(changes["routine"])
     try:

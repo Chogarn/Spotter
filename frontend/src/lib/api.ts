@@ -69,6 +69,9 @@ export type Proposal = {
   routine: { days: DayItem[]; notices: string[]; summary?: string | null };
   day_minutes: number[];
   warnings: { rule: string; message: string }[];
+  manual: boolean; // la armó la persona, no la IA (decisión 113)
+  goal: string;
+  level: string;
   // Solo al aceptar: qué quedó creado (la semana, su número y la rutina).
   week_id?: number | null;
   week_number?: number | null;

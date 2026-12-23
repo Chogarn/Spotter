@@ -187,9 +187,13 @@ export default function PropuestaView({
       <Franja
         aros="amarillo"
         volver={{ href: "/" }}
-        arriba={<p className="m-0 mb-1 text-sm text-primary-foreground/70">Propuesta de la IA</p>}
-        titulo={`${days.length} días · ${propuesta.split ? SPLIT_LABELS[propuesta.split] : "Rutina"} · ~${Math.round(propuesta.day_minutes.reduce((a, b) => a + b, 0) / days.length)} min`}
-        subtitulo="La IA propone, vos decidís: nada se guarda hasta que aceptes."
+        arriba={<p className="m-0 mb-1 text-sm text-primary-foreground/70">{propuesta.manual ? "La armaste vos" : "Propuesta de la IA"}</p>}
+        titulo={propuesta.manual ? "Tu semana 1" : `${days.length} días · ${propuesta.split ? SPLIT_LABELS[propuesta.split] : "Rutina"} · ~${Math.round(propuesta.day_minutes.reduce((a, b) => a + b, 0) / days.length)} min`}
+        subtitulo={
+          propuesta.manual
+            ? "Revisala: tu semana empieza recién cuando la aceptes."
+            : "La IA propone, vos decidís: nada se guarda hasta que aceptes."
+        }
       />
       <div style={{ ...contenedor, width: "100%", paddingTop: "1.25rem" }}>
 
@@ -264,7 +268,8 @@ export default function PropuestaView({
                 abierta={abierta === j}
                 onAlternar={() => setAbierta((a) => (a === j ? null : j))}
                 cambio={cambioPorClave.get(claveEjercicio(e.name))}
-                onCambiar={() => setCambiando(e.name)}
+                // La propia se cambia con "Seguir editando".
+                onCambiar={propuesta.manual ? undefined : () => setCambiando(e.name)}
               />
             ))}
           </ol>
@@ -284,6 +289,9 @@ export default function PropuestaView({
               <span className="font-medium">Resumen de la IA</span>
               <span className="block text-sm text-muted-foreground">{summary}</span>
             </Aviso>
+          )}
+          {propuesta.manual && propuesta.warnings.length > 0 && (
+            <p className="m-0 text-muted-foreground">Son avisos: podés aceptarla igual.</p>
           )}
           {propuesta.warnings.map((w, i) => (
             <Aviso key={`w${i}`} Icono={TriangleAlert}>
@@ -323,10 +331,10 @@ export default function PropuestaView({
             size="xl"
             className="flex-1"
             type="button"
-            onClick={() => resolver("discard")}
+            onClick={() => (propuesta.manual ? router.push("/rutina/armar") : resolver("discard"))}
             disabled={trabajando}
           >
-            Descartar
+            {propuesta.manual ? "Seguir editando" : "Descartar"}
           </Button>
           <Button
             size="xl"

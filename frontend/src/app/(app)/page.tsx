@@ -144,7 +144,7 @@ export default function Inicio() {
             className="mb-4 flex items-center gap-3 rounded-2xl border-2 border-disco-amarillo bg-card px-4 py-3 no-underline hover:bg-muted"
           >
             <Lightbulb className="size-5 shrink-0" aria-hidden="true" />
-            <span className="flex-1">Tenés una propuesta de la IA sin revisar</span>
+            <span className="flex-1">Tenés una rutina sin aceptar</span>
             <span className="text-sm font-medium">Ver</span>
           </Link>
         )}

@@ -32,6 +32,13 @@ BIG_GROUPS = (
     Muscle.GLUTES,
 )
 
+# Series semanales por grupo grande según el objetivo: regla, mínimo y máximo. Fuerza no define uno.
+GROUP_VOLUME = {
+    Goal.MASA: ("R3", 10, 20),
+    Goal.PERDER_GRASA: ("R20", 2, 4),
+    Goal.MANTENERME_ACTIVO: ("R25", 6, 10),
+}
+
 # R34: estimación de la duración de una sesión.
 SECONDS_PER_REP = 3
 TRANSITION_MINUTES = 3.5  # cambio entre ejercicios, con espera de máquina (decisión 82: 3 a 4 min)
@@ -64,6 +71,9 @@ MINUTES_PER_EXERCISE = (8, 9)
 class Issue:
     rule: str
     message: str
+    # Solo en los avisos de volumen por grupo: qué músculo y cuántas series por semana lleva.
+    muscle: Muscle | None = None
+    sets: float | None = None
 
 
 @dataclass
@@ -331,7 +341,7 @@ def validate_routine(
     estar en esa lista (decisión 58)."""
     result = ValidationResult()
     error = lambda rule, msg: result.errors.append(Issue(rule, msg))  # noqa: E731
-    warn = lambda rule, msg: result.warnings.append(Issue(rule, msg))  # noqa: E731
+    warn = lambda rule, msg, *group: result.warnings.append(Issue(rule, msg, *group))  # noqa: E731
 
     # --- Errores: la rutina se rechaza ---
     n_days = len(routine.days)
@@ -359,7 +369,7 @@ def validate_routine(
     if n_strength < 2:
         error("R1", f"Hace falta fuerza al menos 2 días por semana y la rutina trae {n_strength}.")
     sets_by_muscle = weekly_sets_by_muscle(routine)
-    missing = [m.value for m in BIG_GROUPS if sets_by_muscle.get(m, 0) < 1]
+    missing = [MUSCLE_TEXT[m] for m in BIG_GROUPS if sets_by_muscle.get(m, 0) < 1]
     if missing:
         error("R1", "Faltan grupos musculares grandes en la semana: " + ", ".join(missing) + ".")
 
@@ -410,23 +420,30 @@ def _volume_warnings(routine, goal, n_strength, total_cardio, sets_by_muscle, wa
             rango = f"{low}" if low == high else f"entre {low} y {high}"
             warn(rule, f"Cada ejercicio de fuerza debería tener {rango} series.")
 
-    def per_group(rule: str, low: float, high: float) -> None:
+    def per_group() -> None:
+        rule, low, high = GROUP_VOLUME[goal]
         for muscle in BIG_GROUPS:
             sets = sets_by_muscle.get(muscle, 0)
             if not low <= sets <= high:
-                warn(rule, f"{muscle.value}: {sets:g} series por semana y debería haber de {low:g} a {high:g}.")
+                warn(
+                    rule,
+                    f"{MUSCLE_TEXT[muscle].capitalize()}: {sets:g} series por semana y debería haber "
+                    f"de {low:g} a {high:g}.",
+                    muscle,
+                    sets,
+                )
 
     if goal == Goal.MASA:
-        per_group("R3", 10, 20)
+        per_group()
     elif goal == Goal.FUERZA:
         per_exercise("R4", 2, 3)
     elif goal == Goal.PERDER_GRASA:
-        per_group("R20", 2, 4)
+        per_group()
     elif goal == Goal.MANTENERME_ACTIVO:
         # Antes eran dos objetivos (R24 y R25); desde la decisión 100 rige la regla de condición general.
         if not 2 <= n_strength <= 3:
             warn("R25", f"Son 2 o 3 sesiones de fuerza y la rutina trae {n_strength}.")
         per_exercise("R25", 2, 3)
-        per_group("R25", 6, 10)
+        per_group()
         if not 150 <= total_cardio <= 300:
             warn("R25", f"El aeróbico debería ser de 150 a 300 min por semana y trae {total_cardio}.")

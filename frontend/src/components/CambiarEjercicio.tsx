@@ -31,7 +31,7 @@ type Alternativa = {
   mechanic: string;
 };
 
-const EQUIPO: Record<string, string> = {
+export const EQUIPO: Record<string, string> = {
   barbell: "barra",
   dumbbell: "mancuernas",
   machine: "máquina",

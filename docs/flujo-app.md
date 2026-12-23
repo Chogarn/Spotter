@@ -81,6 +81,15 @@ El perfil muestra una **franja oscura** con el nombre y el correo, y tarjetas co
 
 **Aviso legal:** la app no da consejo médico y hay que aceptarlo una vez. No se piden datos de salud más allá de lesiones o limitaciones. El Perfil tiene dos pestañas (decisión 75): **Perfil** (nombre, cuerpo, limitaciones) y **Cuenta** (correo, **Cambiar contraseña**, **Cambiar correo**, **Borrar cuenta** y **Cerrar sesión**). **Cambiar contraseña** ya funciona (decisión 80; si se olvidó, la recuperación por correo está en el login, decisión 81): se abre en la misma tarjeta, pide la actual y la nueva dos veces, y al guardar cierra las sesiones de los otros aparatos. **Cambiar correo** funciona (decisión 97): pide el correo nuevo y la contraseña, manda un enlace al correo nuevo y, al tocarlo, cambia el correo y cierra todas las sesiones; se entra de nuevo con el correo nuevo. **Borrar cuenta** funciona (decisión 96): abre un recuadro que pide la contraseña y borra al instante la cuenta y todo lo suyo, sin vuelta atrás.
 
+## Armarla yo (decisión 113)
+Al empezar una rutina nueva, el primer paso del asistente es **"¿Quién arma tu rutina?"**: "Que la arme la IA" o "Armarla yo" (y "Seguir con la que dejaste", si hay un borrador en ese aparato). Con "Armarla yo" se eligen objetivo, nivel y días, sin estructura, y se abre `/rutina/armar`:
+- **Un día por vez**, con flechas y barras (verde el que ya tiene ejercicios). Cada ejercicio se puede subir, bajar, editar o quitar, y tiene su ⓘ con "Cómo hacerlo".
+- **Agregar ejercicio:** buscador y filtro por músculo sobre el catálogo del nivel de la persona o menor. Después se cargan series, repeticiones (o minutos o segundos), peso opcional y descanso.
+- **Revisar rutina:** pide al menos un ejercicio por día y abre la vista previa, con **Seguir editando** y **Aceptar**. Las reglas de entrenamiento salen en Avisos y no bloquean.
+- **Descartar rutina** borra lo armado, con confirmación.
+
+No llama a Gemini. La semana 2 la propone la IA, como en cualquier rutina.
+
 ## Generar rutina
 
 ### El asistente

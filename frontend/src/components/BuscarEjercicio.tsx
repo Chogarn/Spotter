@@ -7,7 +7,7 @@ import type { RoutineExercise } from "@/lib/api";
 import { cn } from "cn";
 
 // Sin tildes y en minúsculas: "sen" encuentra "Sentadilla" y "biceps" encuentra "Curl de bíceps".
-function normalizar(texto: string): string {
+export function normalizar(texto: string): string {
   return texto.normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase();
 }
 
