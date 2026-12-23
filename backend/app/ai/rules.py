@@ -2,10 +2,10 @@
 
 Fuente de cada regla: docs/criterios-entrenamiento.md (R1 a R36, aprobadas por el usuario).
 Dos niveles:
-- error: la rutina se rechaza (R1, R11, R12, R17, split incompatible). Son las que el proyecto fijó como "el código valida".
+- error: la rutina se rechaza (R1, R11, R17, split incompatible). Son las que el proyecto fijó como "el código valida".
 - aviso: se muestra al usuario pero no se rechaza (volumen por objetivo, R4, R18, R34).
 
-R3 (10 a 20 series semanales para masa) aplica solo a los 6 grupos grandes (decisión del usuario);
+R3 (10 series semanales o más para masa; desde la decisión 126 no hay máximo) aplica solo a los 6 grupos grandes (decisión del usuario);
 bíceps, tríceps, gemelos, core, aductores, antebrazo y tibial trabajan por las series indirectas (R5). Solo avisa.
 """
 
@@ -13,10 +13,10 @@ from collections import defaultdict
 from collections.abc import Iterable
 from dataclasses import dataclass, field
 
-from app.ai.catalog import MUSCLE_TEXT, find
+from app.ai.catalog import MUSCLE_TEXT, find, unknown_message
 from app.ai.plan_writer import normalize_name
 from app.ai.routine import DayProposal, RoutineProposal
-from app.enums import ExerciseKind, Goal, Level, Muscle, RoutineSplit
+from app.enums import ExerciseDirection, ExerciseEquipment, ExerciseKind, Goal, Level, Muscle, RoutineSplit
 from app.ai.splits import compatible_splits
 
 # Los isométricos (plancha) cuentan como fuerza: suman días de fuerza y series por músculo.
@@ -34,7 +34,7 @@ BIG_GROUPS = (
 
 # Series semanales por grupo grande según el objetivo: regla, mínimo y máximo. Fuerza no define uno.
 GROUP_VOLUME = {
-    Goal.MASA: ("R3", 10, 20),
+    Goal.MASA: ("R3", 10, float("inf")),  # decisión 126: pasar de 20 está permitido
     Goal.PERDER_GRASA: ("R20", 2, 4),
     Goal.MANTENERME_ACTIVO: ("R25", 6, 10),
 }
@@ -59,9 +59,19 @@ COMPLEMENT = (
 )
 MIN_DAYS_PER_BIG_GROUP = 2  # con 3 o más días de fuerza
 MAX_SPREAD_PER_MUSCLE = 3  # entre los días en que se trabaja un mismo músculo
-MAX_SETS_PER_MUSCLE_DAY = 9  # 3 ejercicios de 3 series
+MAX_SETS_PER_MUSCLE_DAY = 12  # decisión 126 (antes 9)
 MAX_SPREAD_BETWEEN_DAYS = 4  # series de grupos grandes del día con más y del día con menos
 MAX_COMPLEMENT_SETS_PER_DAY = 6
+# Decisión 126: los abdominales (core) no cuentan para el tope de complemento ni para los 6
+# ejercicios del día; van aparte.
+CAPPED_COMPLEMENT = tuple(m for m in COMPLEMENT if m != Muscle.CORE)
+# Decisión 126 (2026-11-10, diseño del usuario, sin fuente): en masa y fuerza, cada día de fuerza
+# lleva 6 ejercicios o más sin contar abdominales ni cardio, y cada ejercicio de fuerza de 3 a 4 series (el usuario: masa y fuerza no llevan 5 o 6).
+VOLUME_GOALS = (Goal.MASA, Goal.FUERZA)
+MIN_EXERCISES_PER_DAY = 6
+SETS_PER_EXERCISE = (3, 4)
+# Decisión 126: de 3 a 6 días por semana para todos los niveles (reemplaza a R12 para principiantes).
+ALLOWED_DAYS = (3, 4, 5, 6)
 # Cuánto dura un ejercicio de fuerza típico (3 series de unas 10 repeticiones con 90 a 120 s de
 # descanso y el cambio de máquina), para decirle a la IA cuántos necesita.
 MINUTES_PER_EXERCISE = (8, 9)
@@ -95,14 +105,29 @@ def strength_days(routine: RoutineProposal) -> int:
     )
 
 
-def cardio_minutes(routine: RoutineProposal) -> int:
+def day_cardio_minutes(day: DayProposal) -> int:
+    """Minutos de cardio de un día, sumando todas las máquinas."""
     return sum(
         s.duration_minutes or 0
-        for day in routine.days
         for e in day.exercises
         if e.kind == ExerciseKind.CARDIO
         for s in e.sets
     )
+
+
+# R17 (decisión 125): de 20 a 30 minutos de cardio en cada día de entrenamiento.
+# 150 a 300 por semana (OMS 2020) queda como referencia; no se exige.
+CARDIO_DAY_MIN = 20
+CARDIO_DAY_MAX = 30
+
+
+def cardio_day_issues(routine: RoutineProposal) -> list[str]:
+    return [
+        f"El Día {number} tiene {minutes} min de cardio y debe tener de "
+        f"{CARDIO_DAY_MIN} a {CARDIO_DAY_MAX}."
+        for number, day in enumerate(routine.days, start=1)
+        if not CARDIO_DAY_MIN <= (minutes := day_cardio_minutes(day)) <= CARDIO_DAY_MAX
+    ]
 
 
 def weekly_sets_by_muscle(routine: RoutineProposal) -> dict[Muscle, float]:
@@ -160,8 +185,8 @@ def distribution_issues(routine: RoutineProposal) -> list[str]:
         if over:
             n, s = max(over, key=lambda x: x[1])
             issues.append(
-                f"{name} tiene {s} series el Día {n}: el máximo es {MAX_SETS_PER_MUSCLE_DAY} por día "
-                "(3 ejercicios de 3 series). Pasá series a otro día."
+                f"{name} tiene {s} series el Día {n}: el máximo es {MAX_SETS_PER_MUSCLE_DAY} por día. "
+                "Pasá series a otro día."
             )
         if len(per_day) >= 3 and len(worked) < MIN_DAYS_PER_BIG_GROUP:
             issues.append(
@@ -189,19 +214,82 @@ def distribution_issues(routine: RoutineProposal) -> list[str]:
             )
 
     for i, d in enumerate(per_day):
-        complement = sum(d.get(m, 0) for m in COMPLEMENT)
+        complement = sum(d.get(m, 0) for m in CAPPED_COMPLEMENT)
         if complement > MAX_COMPLEMENT_SETS_PER_DAY:
             issues.append(
-                f"El Día {labels[i]} tiene {complement} series de bíceps, tríceps, gemelos, abdominales, aductores, antebrazo y tibial: el "
+                f"El Día {labels[i]} tiene {complement} series de bíceps, tríceps, gemelos, aductores, antebrazo y tibial: el "
                 f"máximo es {MAX_COMPLEMENT_SETS_PER_DAY}. Son complemento: no se usan para completar un día."
             )
     return issues
+
+
+def counted_exercises(day: DayProposal) -> int:
+    """Decisión 126: los ejercicios de fuerza del día, sin contar abdominales ni cardio."""
+    return sum(
+        1 for e in day.exercises if e.kind in STRENGTH_KINDS and e.primary_muscle != Muscle.CORE
+    )
+
+
+def volume_issues(routine: RoutineProposal, goal: Goal) -> list[str]:
+    """Decisión 126, solo en masa y fuerza: 6 ejercicios o más por día de fuerza (sin abdominales
+    ni cardio) y de 3 a 4 series por ejercicio de fuerza."""
+    if goal not in VOLUME_GOALS:
+        return []
+    issues: list[str] = []
+    low, high = SETS_PER_EXERCISE
+    for number, day in enumerate(routine.days, start=1):
+        if not any(e.kind in STRENGTH_KINDS for e in day.exercises):
+            continue
+        count = counted_exercises(day)
+        if count < MIN_EXERCISES_PER_DAY:
+            issues.append(
+                f"El Día {number} tiene {count} {"ejercicio" if count == 1 else "ejercicios"} de fuerza y debe tener {MIN_EXERCISES_PER_DAY} o más, "
+                "sin contar abdominales ni cardio."
+            )
+        wrong = [e.name for e in day.exercises if e.kind in STRENGTH_KINDS and not low <= len(e.sets) <= high]
+        if wrong:
+            issues.append(
+                f"El Día {number} tiene ejercicios con menos de {low} o más de {high} series: "
+                + ", ".join(wrong) + f". Cada ejercicio de fuerza lleva de {low} a {high} series."
+            )
+    return issues
+
+
+# Equipos con carga externa: ahí el peso orientativo es obligatorio (peso corporal y bandas no lo llevan).
+LOADED_EQUIPMENT = {
+    ExerciseEquipment.BARBELL,
+    ExerciseEquipment.DUMBBELL,
+    ExerciseEquipment.MACHINE,
+    ExerciseEquipment.CABLE,
+    ExerciseEquipment.KETTLEBELL,
+}
+
+
+def weight_issues(routine: RoutineProposal) -> list[str]:
+    """Faltan los pesos orientativos: más de la mitad de los ejercicios de fuerza con carga externa
+    vienen sin peso en todas sus series (con Cloudflare llegó una rutina de masa sin ningún peso)."""
+    loaded = [
+        e
+        for d in routine.days
+        for e in d.exercises
+        if e.kind == ExerciseKind.STRENGTH and e.equipment in LOADED_EQUIPMENT
+    ]
+    missing = [e for e in loaded if all(s.target_weight_kg is None for s in e.sets)]
+    if not loaded or len(missing) * 2 <= len(loaded):
+        return []
+    examples = ", ".join(sorted({e.name for e in missing})[:3])
+    return [
+        f"Faltan los pesos orientativos: {len(missing)} de {len(loaded)} ejercicios con carga externa "
+        f"vienen sin target_weight_kg en ninguna serie (por ejemplo: {examples}). "
+        "Poné un peso prudente en kilos en cada serie de esos ejercicios."
+    ]
 
 
 def split_issues(routine: RoutineProposal, split: RoutineSplit) -> list[str]:
     """Comprueba que los músculos principales de cada día respeten el split seleccionado."""
     issues: list[str] = []
     for number, day in enumerate(routine.days, start=1):
+        phase = (number - 1) % 3  # solo cuenta en PPL: 0 empuje, 1 tirón, 2 piernas
         if split == RoutineSplit.FULL_BODY:
             expected = set(BIG_GROUPS)
         elif split == RoutineSplit.UPPER_LOWER:
@@ -211,7 +299,6 @@ def split_issues(routine: RoutineProposal, split: RoutineSplit) -> list[str]:
                 else {Muscle.QUADRICEPS, Muscle.HAMSTRINGS, Muscle.GLUTES}
             )
         else:  # PPL es seis días: empuje, tirón, piernas, repetidos dos veces.
-            phase = (number - 1) % 3
             expected = (
                 {Muscle.CHEST, Muscle.SHOULDERS}
                 if phase == 0
@@ -219,13 +306,16 @@ def split_issues(routine: RoutineProposal, split: RoutineSplit) -> list[str]:
                 if phase == 1
                 else {Muscle.QUADRICEPS, Muscle.HAMSTRINGS, Muscle.GLUTES}
             )
-        actual = {
-            e.primary_muscle
-            for e in day.exercises
-            if e.kind in STRENGTH_KINDS and e.primary_muscle in BIG_GROUPS
-        }
+        strength = [e for e in day.exercises if e.kind in STRENGTH_KINDS and e.primary_muscle in BIG_GROUPS]
+        actual = {e.primary_muscle for e in strength}
         missing = expected - actual
         misplaced = actual - expected
+        # Decisión 132: en el tirón de PPL entran los hombros de tirón (deltoides posterior: face pull,
+        # pájaros), sin ser obligatorios. Un press o una elevación de hombros ahí sigue siendo aviso.
+        if split == RoutineSplit.PPL and phase == 1 and all(
+            e.direction == ExerciseDirection.PULL for e in strength if e.primary_muscle == Muscle.SHOULDERS
+        ):
+            misplaced.discard(Muscle.SHOULDERS)
         if missing:
             issues.append(
                 f"Día {number} ({day.title}): faltan grupos grandes del split: "
@@ -290,9 +380,9 @@ def exercise_count_hint(minutes: int) -> int:
 
 
 def allowed_days(level: Level) -> tuple[int, ...]:
-    """Los días por semana que puede elegir el usuario (decisión 52): R12 para principiantes
-    (2 o 3) y R11 para el resto (2 a 6)."""
-    return (2, 3) if level == Level.PRINCIPIANTE else (2, 3, 4, 5, 6)
+    """Los días por semana que puede elegir el usuario (decisión 52): desde la decisión 126, de 3
+    a 6 para todos los niveles."""
+    return ALLOWED_DAYS
 
 
 def catalog_problems(routine: RoutineProposal, extra_names: Iterable[str] = ()) -> list[str]:
@@ -316,14 +406,7 @@ def catalog_problems(routine: RoutineProposal, extra_names: Iterable[str] = ()) 
                     f"disponibles y la rutina lo trae como {e.kind.value}: usá las etiquetas de la lista."
                 )
     if unknown:
-        listado = ", ".join(f'"{n}"' for n in unknown[:5]) + (
-            f" y {len(unknown) - 5} más" if len(unknown) > 5 else ""
-        )
-        problems.insert(
-            0,
-            f"Ejercicios que no están en la lista de ejercicios disponibles: {listado}. "
-            "Reemplazalos por ejercicios de la lista, con su nombre exacto.",
-        )
+        problems.insert(0, unknown_message(unknown))
     return problems
 
 
@@ -345,10 +428,8 @@ def validate_routine(
 
     # --- Errores: la rutina se rechaza ---
     n_days = len(routine.days)
-    if not 2 <= n_days <= 6:
-        error("R11", f"La semana tiene {n_days} días y debe tener entre 2 y 6.")
-    if level == Level.PRINCIPIANTE and n_days not in (2, 3):
-        error("R12", f"Un principiante entrena 2 o 3 días y la rutina trae {n_days}.")
+    if n_days not in ALLOWED_DAYS:  # decisión 126: de 3 a 6 para todos
+        error("R11", f"La semana tiene {n_days} días y debe tener entre {ALLOWED_DAYS[0]} y {ALLOWED_DAYS[-1]}.")
     # Decisión 52: los días los elige el usuario y la rutina tiene que traer exactamente esos.
     if days is not None and n_days != days:
         error("Días", f"La persona eligió {days} días por semana y la rutina trae {n_days}.")
@@ -373,15 +454,21 @@ def validate_routine(
     if missing:
         error("R1", "Faltan grupos musculares grandes en la semana: " + ", ".join(missing) + ".")
 
-    total_cardio = cardio_minutes(routine)
-    if goal == Goal.PERDER_GRASA and not 150 <= total_cardio <= 300:
-        error("R17", f"El cardio semanal es de {total_cardio} min y debe estar entre 150 y 300.")
+    if goal == Goal.PERDER_GRASA:
+        for message in cardio_day_issues(routine):
+            error("R17", message)
 
     # --- Avisos: se muestran, no se rechaza ---
-    _volume_warnings(routine, goal, n_strength, total_cardio, sets_by_muscle, warn)
+    _volume_warnings(routine, goal, n_strength, sets_by_muscle, warn)
     for message in distribution_issues(routine):  # decisión 90
         warn("Reparto", message)
         result.soft_issues.append(Issue("Reparto", message))
+    for message in volume_issues(routine, goal):  # decisión 126
+        warn("Volumen", message)
+        result.soft_issues.append(Issue("Volumen", message))
+    for message in weight_issues(routine):  # 2026-11-13: se reintenta una vez, como el split
+        warn("Peso", message)
+        result.soft_issues.append(Issue("Peso", message))
 
     # Decisión 90: `minutes` se conserva solo para compatibilidad; R18 es referencia y no límite.
     reference = reference_minutes(goal, level)
@@ -409,7 +496,7 @@ def validate_routine(
     return result
 
 
-def _volume_warnings(routine, goal, n_strength, total_cardio, sets_by_muscle, warn) -> None:
+def _volume_warnings(routine, goal, n_strength, sets_by_muscle, warn) -> None:
     """Volumen por objetivo (R3, R4, R20, R25). Solo avisan."""
     strength_sets = [
         len(e.sets) for d in routine.days for e in d.exercises if e.kind in STRENGTH_KINDS
@@ -425,10 +512,10 @@ def _volume_warnings(routine, goal, n_strength, total_cardio, sets_by_muscle, wa
         for muscle in BIG_GROUPS:
             sets = sets_by_muscle.get(muscle, 0)
             if not low <= sets <= high:
+                rango = f"{low:g} o más" if high == float("inf") else f"de {low:g} a {high:g}"
                 warn(
                     rule,
-                    f"{MUSCLE_TEXT[muscle].capitalize()}: {sets:g} series por semana y debería haber "
-                    f"de {low:g} a {high:g}.",
+                    f"{MUSCLE_TEXT[muscle].capitalize()}: {sets:g} series por semana y debería haber {rango}.",
                     muscle,
                     sets,
                 )
@@ -436,7 +523,7 @@ def _volume_warnings(routine, goal, n_strength, total_cardio, sets_by_muscle, wa
     if goal == Goal.MASA:
         per_group()
     elif goal == Goal.FUERZA:
-        per_exercise("R4", 2, 3)
+        pass  # decisión 126: las series por ejercicio (3 a 4) las comprueba volume_issues
     elif goal == Goal.PERDER_GRASA:
         per_group()
     elif goal == Goal.MANTENERME_ACTIVO:
@@ -445,5 +532,5 @@ def _volume_warnings(routine, goal, n_strength, total_cardio, sets_by_muscle, wa
             warn("R25", f"Son 2 o 3 sesiones de fuerza y la rutina trae {n_strength}.")
         per_exercise("R25", 2, 3)
         per_group()
-        if not 150 <= total_cardio <= 300:
-            warn("R25", f"El aeróbico debería ser de 150 a 300 min por semana y trae {total_cardio}.")
+        for message in cardio_day_issues(routine):  # decisión 125: como R17, pero solo avisa
+            warn("R25", message)

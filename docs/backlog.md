@@ -84,16 +84,135 @@ Columnas del tablero: Todo, In Progress y Done (la columna "Esta semana" se quit
 - [x] Sustitución de ejercicios en la propuesta: botón "Cambiar ejercicio" con las alternativas del catálogo, en todos los días donde aparece y sin IA (decisión 65, 2026-10-15) `backend` `frontend`. Cambiar un ejercicio ya aceptado en la semana activa **no se hace** (2026-10-26: sería anular el plan, no generarlo).
 - [x] Animación de carga mientras se genera la rutina: pantalla completa con el disco que gira y frases (decisiones 67 y 85) `frontend`
 - [x] Cambiar la contraseña desde la pestaña Cuenta: pide la actual y cierra las sesiones de los demás aparatos (decisión 80, 2026-10-16) `backend` `frontend` (#64)
-- [ ] Aviso legal visible en la app `frontend` (#34). **En espera por decisión del usuario (2026-10-16):** la app muestra solo lo que ya tiene (tilde del paso 7, letra chica en el día y la propuesta, aviso de dolor fuerte). El borrador del texto completo y la maqueta están en [docs/aviso-legal-borrador.md](aviso-legal-borrador.md); faltan decidir el borrado de cuenta, el contacto y la revisión legal
+- [x] Aviso legal visible en la app `frontend` (#34). **Hecho el 2026-11-12 (decisión 138), versión 1.1 el 2026-11-13 (decisión 139, nombra a Cloudflare):** página pública `/aviso-legal`, enlace al pie de Bienvenida, Login y Registro, dos casillas en el último paso del perfil (el aviso y el consentimiento de datos de salud) y pantalla para aceptar la versión vigente. **Falta:** la revisión de un abogado. El borrador original queda en [docs/aviso-legal-borrador.md](aviso-legal-borrador.md)
 - [ ] Más tests y revisión de errores `backend`
-- [ ] Deploy en producción `docker`
-- [ ] README completo (cómo levantar, capturas) `docs`
-- [ ] Publicación LinkedIn 4: proyecto desplegado `docs`
+- [ ] **Cerrar sesión lleva a la Bienvenida, no al Login** `frontend` (pedido del usuario, 2026-11-07; **para hacer después**)
+  - **Para qué sirve:** hoy "Cerrar sesión" (pestaña Cuenta del Perfil, `perfil/page.tsx`, `cerrarSesion()`) manda a `/login`. El usuario quiere que vuelva a la **Bienvenida** (la portada sin sesión, con "Iniciar sesión" y "Crear cuenta").
+  - **Cómo se accede:** Perfil, pestaña Cuenta, botón "Cerrar sesión". No hay pantalla nueva.
+  - **Qué hace:** llama a `POST /auth/logout` (borra la cookie) y después va a la Bienvenida, que es la dirección `/` cuando no hay sesión.
+  - **Ojo al hacerla:** usar una carga completa de la página (`window.location.replace("/")`) y no `router.push`: Next guarda en el navegador la versión de `/` que vio con sesión (Inicio) y la mostraría igual (ver la misma trampa en el login, 2026-11-07). El 401 automático de `apiFetch` (`lib/api.ts`) hoy también lleva a `/login`; decidir si ese caso queda así (sesión vencida, tiene sentido) o también va a la Bienvenida.
+  - **Criterios de aceptación:** (1) al cerrar sesión se ve la Bienvenida y no el Login; (2) el botón "atrás" no vuelve a una pantalla con sesión; (3) tocar "Iniciar sesión" desde ahí lleva al login normal; (4) comprobado en la web desplegada, no solo en desarrollo.
+- [x] **Entrada en calor con cronómetro y "Finalizar"** `frontend` `backend` (pedido del usuario, 2026-11-07; **hecha el 2026-11-09, decisión 122**, que responde las seis preguntas de abajo y suma el cardio)
+  - **Para qué sirve:** hoy la entrada en calor (modo entrenar, primer paso del día si hay `mobility_notes`) muestra el texto y el tiempo en grande, con un solo botón **"Listo, empezar"** que salta al primer ejercicio. No se guarda y no cuenta como hecha: se da por hecha en cuanto hay algo registrado en el día (decisión 56). El usuario quiere que haya un tiempo real y una confirmación.
+  - **Cómo se accede:** Entrenar, "Empezar día N", y la primera pantalla del modo entrenar (`EntrenarView.tsx`, componente `EntradaEnCalor`). También la tarjeta de la lista del día.
+  - **Qué ve y qué hace el usuario:** (1) toca el botón y arranca un **cronómetro** (minutos y segundos corriendo); (2) hace la entrada en calor; (3) toca **"Finalizar"** y recién ahí **cuenta como hecha**, y la app pasa al primer ejercicio sin hacer.
+  - **Datos:** hoy no hay dónde guardarla. Hace falta guardar al menos que se hizo (y, si se quiere, cuánto duró).
+  - **ANTES DE CONSTRUIRLA, preguntarle al usuario estas seis decisiones (no resolverlas por cuenta propia; "el usuario está al mando"). Falta decidir:** (a) si el botón que arranca se sigue llamando "Listo, empezar" u otro texto; (b) qué pasa si sale de la pantalla con el cronómetro andando (¿sigue corriendo como el reloj de descanso, que se guarda con la hora de fin?); (c) si se guarda la duración o solo "hecha"; (d) si aparece en las estadísticas (Resumen del día, duración medida) y suma a la duración de la sesión; (e) qué pasa con los días viejos, que no tienen el dato; (f) si se puede saltear sin cronómetro ("Saltar") o es obligatorio.
+  - **Criterios de aceptación (a ajustar cuando se decida lo anterior):** (1) al tocar el botón arranca un cronómetro visible; (2) "Finalizar" lo detiene y marca la entrada en calor como hecha; (3) recargar la página no pierde lo marcado; (4) un día sin movilidad no muestra nada de esto; (5) la lista del día muestra la tarjeta como hecha; (6) comprobado en un celular.
+- [ ] **Instalar la app en el teléfono (PWA)** `frontend` (pedido del usuario, 2026-11-07). **Construida el 2026-11-07 (decisión 116). Probada por el usuario ese día en un Android real:** se instaló desde el botón de la Bienvenida y se pudo iniciar sesión adentro de la app (criterios 1, 4 y 5). **Falta:** el iPhone (criterio 3) y comprobar que la sesión sigue al cerrar y volver a abrir la app. Las preguntas de "Falta decidir" quedaron respondidas en la decisión 116. Parte de la idea "PWA (instalable) y despliegue" de "Ideas" (más abajo); ahora que la web está en HTTPS (Vercel) ya se puede definir.
+  - **Para qué sirve:** que la persona tenga Spotter como un ícono en la pantalla de inicio del teléfono y la abra a pantalla completa, sin la barra del navegador, como una app más. Sin tiendas.
+  - **Cómo se accede:** abriendo la web en el teléfono y eligiendo "Instalar app" o "Añadir a pantalla de inicio" en el menú del navegador (en iPhone, desde Safari con "Compartir"). Hoy ese menú ya permite crear un acceso directo, pero abre la web con la barra del navegador y sin ícono propio.
+  - **Qué hay que hacer:** un `app/manifest.ts` (nombre, nombre corto, colores, `display: "standalone"`, dirección de inicio) y los íconos en los tamaños que pida la plataforma. Hoy solo existe el `icon.svg` de la pestaña del navegador.
+  - **Falta decidir (del usuario, preguntar antes de construir):** (a) el ícono (propuesta del backlog: el disco rojo sobre fondo tinta; decisión 76 dejó el ícono de la PWA abierto); (b) el nombre que se ve bajo el ícono ("Spotter"); (c) si se ofrece un botón o aviso dentro de la app para instalar o solo se explica en un texto; (d) si hace falta que funcione sin internet (hoy no: las pantallas piden datos al servidor); (e) las tiendas (Google Play, App Store) siguen fuera, con costos sin verificar.
+  - **Verificado el 2026-11-07 (MDN y Apple):** Android con Chrome o Samsung Internet la instala como app real; con otros navegadores solo crea un acceso directo. iPhone: desde el menú Compartir, con Safari, Chrome, Edge y otros desde iOS 16.4. Mac: Safari 17 en adelante (macOS Sonoma 14), Archivo, Añadir al Dock; Chrome y Edge también instalan en escritorio. Chrome exige un manifest con `name` o `short_name`, `start_url`, `display` e íconos de **192 y 512 px**, más HTTPS (ya está en Vercel); el service worker no hace falta para instalar. [MDN: Making PWAs installable](https://developer.mozilla.org/en-US/docs/Web/Progressive_web_apps/Guides/Making_PWAs_installable), [Apple: Add to Dock](https://support.apple.com/en-us/104996).
+  - **Sigue sin verificar:** cómo se instala en iPhone paso a paso en la página de Apple (la que consulté solo cubre Mac), y qué funciones extra, como notificaciones, quedan disponibles en iPhone.
+  - **Criterios de aceptación:** (1) en Android (Chrome) aparece "Instalar app" y queda un ícono con el nombre y el diseño elegidos; (2) abierta desde el ícono, no muestra la barra del navegador; (3) en iPhone se puede añadir a la pantalla de inicio con el mismo ícono; (4) el login y la sesión funcionan igual desde la app instalada; (5) comprobado en un teléfono real, no solo en el emulador.
+- [x] Deploy en producción: Vercel (frontend y backend) y Neon (PostgreSQL), abierta al público el 2026-11-07 (decisiones 113 y 115) `docker`
+- [x] README completo (cómo levantar, capturas) `docs`. **Hecho:** portada con link, insignias y 4 capturas (2026-11-12, rehechas el 2026-11-13), la IA descrita como Cloudflare Workers AI, link al video de la demo, y autor y licencia MIT (2026-11-16)
+- [x] Publicación LinkedIn 4: "Cuarto avance de Spotter" (la app en la web, instalable en el teléfono, modo entrenar renovado, mapa muscular por partes y la prueba con un amigo), publicada el 2026-11-10 `docs`
 
 ## S6: Demo Day y cierre
-- [ ] Video demo `docs`
+- [x] Video demo `docs`. **Hecho el 2026-11-15:** 3:21, vertical, grabado de la app real, subido a YouTube como oculto y enlazado en el README. **Falta decidir:** si pasa a público
 - [ ] Publicación LinkedIn final con la demo `docs`
-- [ ] Plan a 30 días `docs`
+- [x] Plan a 30 días `docs` (armado el 2026-11-19; sus tareas están en el bloque 4 del plan de cierre)
+
+## Plan de cierre (armado el 2026-11-16, para retomar)
+
+> **#35 cerrada (2026-11-17):** workflow de GitHub Actions probado y en verde, y los primeros tests del frontend (decisión 147). Los tests de pantallas completas (iniciar sesión, Día completado, cerrar semana) y más funciones de `lib/format.ts` pasan al plan a 30 días (#41).
+
+En orden. Lo que dice **Vos** es una decisión o una prueba del usuario; lo que dice **IA**, trabajo del asistente, que muestra antes de construir.
+
+### Bloque 1: que "Generar rutina" no falle en la demo
+
+Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos 35 tokens por segundo (el 12/11, unas tres veces más rápido) y la duración depende de cuánto escribe. Perder grasa de 3 días: 150 s. Masa de 4 días: 230 s (la app corta a los 200). Perder grasa de 6 días: Cloudflare la cortó (408) a los 236 s. La respuesta era 42 % series, 32 % etiquetas, 10 % "por qué" y 4 % "cómo hacerlo".
+
+- [x] **La IA no escribe el tipo ni las etiquetas** (commit `057da6d`, 2026-11-16): los pone el catálogo (`from_ai` en `ai/catalog.py`, modelo `AiRoutine`). Masa de 4 días: de 230 s a 97 s. Subido el 2026-11-17. **Falta:** probar "Generar rutina" desde la pantalla, rutina nueva y continuar.
+- [x] **El cardio inventado en masa** (hecho el 2026-11-17): el prompt de masa y fuerza dice que la rutina no lleva cardio (`cardio_text` en `ai/prompt.py`) y la línea de los tipos ya no nombra máquinas. Probado con Cloudflare en desarrollo: 3 de 3 rutinas de masa de 4 días (torso/pierna) en el primer intento, sin cardio ni "Catálogo" (49 a 147 s), las 3 con aviso R3. Antes: Las dos rutinas de masa medidas se rechazaron por un cardio que no está en la lista ("Cinta de correr", "Ciclismo estático"); en masa la lista no trae cardio. Para qué: que el primer intento no se rechace. Qué hacer: leer qué partes del prompt nombran cardio cuando el objetivo es masa o fuerza y mostrar el cambio de texto. Criterio: 3 generaciones de masa seguidas sin rechazo por "Catálogo".
+- [x] **Nombre parecido: decidido el 2026-11-17, solo singular y plural** (**Vos**). `find` (`ai/catalog.py`) busca primero el nombre exacto y, si no está, sin la "s" o "es" final de cada palabra (`sin_plural`; ningún par del catálogo choca, lo comprueba un test). "Curl femoral en máquina" (sentado o acostado) se sigue rechazando. La corrección por parecido (`difflib`, umbral 0,90, ganador con 0,05 de ventaja y solo dentro de la lista de esa generación) queda **sin hacer**, para cuando aparezcan errores que no sean de plural. Antes: En desarrollo, 4 de 8 intentos registrados se rechazaron (3 por "Catálogo"). Opción: si el nombre se parece mucho a uno de la lista, usar ese. Riesgo: que elija un ejercicio distinto del que quiso la IA.
+- [x] **Decidir: series agrupadas** (**Vos**; hecho el 2026-11-17, decisión 145). Que la IA escriba "N series de X repeticiones con Y kg" y el código arme las filas. En masa las 100 series eran 36 grupos (esa parte baja de 42 % a 18 %); en perder grasa casi no ahorra. Toca cómo se expresan las pirámides.
+- [x] **Probar en producción** (**Vos**): una rutina nueva de 4 días o más y una semana siguiente; mirar `generation_logs` en Neon. **Rutina nueva hecha el 2026-11-18:** masa, intermedio, 4 días, torso/pierna, un solo intento, 53 s, sin avisos, 9/8/9/8 ejercicios con 3 series cada uno, todas con peso, 12 series por grupo grande (R3 cumplida). **Semana siguiente hecha el 2026-11-21:** dos generaciones `week_close` (4 y 5 días), un intento cada una, sin avisos, 60 y 63 s; el contenido (subidas de peso y mismos ejercicios) no se revisó a mano. **Perder grasa con PPL, hecha el 2026-11-29:** avanzado, 6 días, un intento, 67 s, `ok_con_avisos` (R20, R34 y Reparto). Cumple R17 (25 min de cardio todos los días, una máquina distinta por día), el split PPL (face pull en el tirón, decisión 132), R3 (pecho 14 series, espalda 14, hombros 20 y cuádriceps 14; isquios y glúteos llegan con las indirectas), abdominales en 4 días y peso en todo lo que lleva carga externa. Los avisos: 3 o 4 series por ejercicio (R20 pide 2 a 3), días de empuje largos (R34) y el tirón con 4 ejercicios de fuerza frente a 6 del empuje (Reparto, deducido sin correr el código). Detalles: press Arnold de 20 a 22 kg (con el salto de 2,5 kg debería ser 22,5) y 25 min seguidos de soga. **Sin probar todavía:** fuerza, mantenerme activo y cuerpo completo con el formato agrupado.
+- [x] Poner al día `app/scripts/probar_cloudflare.py`, que sigue pidiendo el formato viejo con etiquetas (**IA**, chico; hecho el 2026-11-17).
+
+### Bloque 2: ver lo que nunca se vio
+
+- [x] **Recorrido hecho el 2026-11-17** en el navegador del panel (ancho de celular, cuenta descartable ya borrada): el festejo de fin de semana, la propuesta sin Avisos, el cronómetro, "¡Listo el Día N!", el tilde en lectura y reiniciar el día se ven bien. No se vio en un teléfono real. Lo que se iba a recorrer (**IA**): el festejo de fin de semana en el modo entrenar (decisión 133), la propuesta sin pestaña Avisos (134), el cronómetro (135 y el retoque del 2026-11-13), "¡Listo el Día N!" (136), el tilde en lectura (137) y reiniciar el día.
+- [x] **Corregir "¡Listo el Día N!"** (reemplazado el 2026-11-29 por la pantalla única de fin del día, decisión 154; anotado el 2026-11-17; **hecho el mismo día en el código y visto en el navegador del panel: 8 discos en 2 filas de 4**: los discos se reparten parejo en filas, ver decisión 136): al terminar el día, la pantalla con la línea de discos (un disco por paso, decisión 136, `ListoElDia` en `EntrenarView.tsx`) **se ve mal, según el profesor**. **Qué pasa (Vos, 2026-11-17):** con la entrada en calor y 7 ejercicios son 8 discos: 7 quedan en una fila y el último baja solo a una segunda fila (captura del video de la demo, 1:38). **A hacer (IA):** mostrar una maqueta con la corrección antes de tocar el código (opciones: achicar los discos para que entren todos en una fila, repartirlos parejo en dos filas, o una grilla fija) y, si cambia lo decidido, actualizar la decisión 136.
+- [x] Confirmar en producción que, después de generar, la propuesta se abre sola (hecho el 2026-11-18: el usuario generó una rutina de masa de 4 días en producción y la propuesta se abrió sola).
+- [ ] Probar la app instalada en un iPhone: instalar, iniciar sesión, cerrar y volver a abrir (**Vos**; la IA pasa la lista de qué mirar).
+- [x] "Cerrar sesión lleva a la Bienvenida" (hecho el 2026-11-18, commit `38973e6`; la sesión vencida sigue yendo al Login, decisión mía). Probado por el usuario en producción el 2026-11-19.
+
+### Bloque 3: documentos
+
+- [x] Decisión 141 (registro de generaciones) y una decisión nueva para "la IA no escribe las etiquetas" (la 142): escritas.
+- [x] Los `(completar)` de `docs/decisiones.md`: ya no queda ninguno; los "por qué" se aprobaron el 2026-11-18. Los nuevos que redacta la IA llevan `*(borrador IA)*` hasta que el usuario los revisa.
+- [x] (hecho el 2026-11-17: se cerraron #34 a #40) Tablero de GitHub: cerrar #34 y los que correspondan. Antes, iniciar sesión en `gh` en la terminal (`gh auth login`).
+
+### Bloque 4: cierre de S6
+
+- [x] El video pasó a público en YouTube, con la descripción y el crédito de la música (hecho el 2026-11-17).
+- [x] Publicación LinkedIn final con la demo (hecha el 2026-11-17; el texto no se guarda en el repo).
+- [x] Plan a 30 días **armado el 2026-11-19** (#41; el orden lo propuso la IA y el usuario lo aceptó; las tareas de abajo siguen abiertas). Va del 20/11 al 19/12:
+  - **Semana 1 (20 al 26/11): cerrar lo abierto y arrancar lo que depende de otros.**
+    - [x] Sábado 21/11: probar la semana siguiente en producción. **Hecho el 2026-11-21:** dos generaciones `week_close` de masa, torso/pierna (4 y 5 días), un intento cada una, sin avisos, 60 y 63 s (`generation_logs`).
+    - [x] "Reabrir semana" solo si se puede (decisión 151): **probado en producción el 2026-11-21** (reabre donde se puede y el botón no aparece donde no).
+    - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción. *(Pasa a la semana 2.)*
+    - [ ] Probar la app instalada en un iPhone (decisión 116). *(Pasa a la semana 2.)*
+    - [ ] *(Pasa a la semana 2.)* **Usuario:** conseguir y pedir las dos revisiones, la de un abogado (aviso legal, decisiones 138 y 139) y la de una persona de educación física (criterios `R1` a `R36` y catálogo de 127 ejercicios). **Todavía no hay nadie asignado.**
+    - [x] Subir `actions/checkout` y `setup-node` (usaban Node 20, en retiro). **Hecho el 2026-11-21:** `checkout`, `setup-node` y también `setup-python` pasaron a `@v7` en `ci.yml`; se revisaron las notas de versión (ningún cambio incompatible nos afecta). El CI pasó en verde con la v7 (visto el 2026-11-29).
+  - **Actualizado el 2026-11-27:** se sumaron cuatro ideas tomadas de otra app de entrenamiento (Myosin, revisada con capturas el 2026-11-25), cada una en la semana en que se toca el mismo archivo. El orden lo propuso la IA y el usuario lo aceptó. Lo que quedó abierto de la semana 1 ("Cerrada", iPhone y las revisiones) pasa a la semana 2.
+  - **Actualizado el 2026-11-29:** se marcó lo hecho, se sumó el reloj de descanso (idea de Myosin hecha fuera del plan) y las tareas que dejaron las decisiones 154 y 155. El orden de las semanas 3 y 4 no cambia (la IA lo propuso y el usuario lo aceptó).
+  - **Semana 2 (27/11 al 3/12): tests y dos ideas de texto.**
+    - [x] Tests de pantallas completas: iniciar sesión, terminar el día (la pantalla de fin del día y su "Cerrar", decisión 154) y cerrar semana. Sumar uno del descanso que arranca solo con "Serie hecha" (decisión 155), que es lo que más cambió en el modo entrenar. — Hecho el 2026-11-30 (decisión 159): 5 tests con Playwright en `frontend/e2e/`, con `npm run e2e` y en el CI.
+    - [x] **Decidir** (**Vos**) si el último día de la semana vuelve a ofrecer "Cerrar semana" en la pantalla de fin del día. — Decidido el 2026-11-29 (decisión 158): no, la semana se cierra solo desde Inicio.
+    - [ ] Probar la decisión 154 (fin del día) y la 155 (descanso, también la vibración) en el Android (**Vos**); solo se vieron en el navegador del panel.
+    - [ ] Revisar los "por qué" marcados `*(borrador IA)*` en `docs/decisiones.md`: 148, 152, 153, 155, 156 y 157 (**Vos**).
+    - [ ] Confirmar la etiqueta "Cerrada" (decisión 152) en producción (**Vos**, viene de la semana 1).
+    - [ ] Probar la app instalada en un iPhone (decisión 116; **Vos**, viene de la semana 1).
+    - [ ] Conseguir y pedir las dos revisiones, abogado y educación física (**Vos**, viene de la semana 1; todavía no hay nadie asignado).
+    - [x] **Reloj de descanso nuevo** (idea de Myosin, fuera del plan). Hecho el 2026-11-29 (decisión 155): arranca solo con "Serie hecha", disco de pesa, ±10 s, "Sigue:" y "¡Listo!".
+    - [x] **Evolución por ejercicio** (pedido del usuario, fuera del plan). Hecho el 2026-11-29: un círculo en cada semana con dato aunque el peso no cambie, y la lista del buscador del que más hacés al que menos, con las semanas al lado (opción A de una maqueta con tres; decisiones 156 y 157). Falta verlo en producción.
+    - [ ] Más tests de `lib/format.ts`.
+    - [x] **"Para qué" en cada paso de Generar rutina** (idea 1). **Hecho el 2026-11-27** (`PARA_QUE` en `GenerarRutina.tsx`, textos aprobados por el usuario; se sacó "Para empezar, 2 o 3 días.", que quedó viejo con la decisión 126). Visto en el navegador a 375 px con una cuenta descartable: objetivo, nivel, días (también principiante) y estructura; el paso de continuar o nueva no se vio (la cuenta no tenía rutinas). `frontend` *(vista existente, componente `GenerarRutina.tsx`)*
+      - **Para qué:** que la persona sepa por qué se le pregunta cada cosa y qué cambia en su rutina, sin tener que adivinarlo.
+      - **Cómo se accede:** "Generar rutina" desde Inicio o Entrenar, y "Nueva rutina" en Rutinas.
+      - **Qué ve:** debajo del título de cada paso (continuar o nueva, objetivo, nivel, días y estructura), una línea corta en gris que dice para qué sirve ese dato.
+      - **Acciones:** ninguna nueva; el paso se usa igual que antes.
+      - **Datos:** textos fijos en el código, sin backend ni IA.
+      - **Antes de construir:** la IA le pasa al usuario los textos de los cinco pasos y él los corrige.
+      - **Criterios:** cada paso visible muestra su línea; los textos son los aprobados; en el ancho de un celular (360 px) no empujan las opciones fuera de la pantalla; el paso oculto del tiempo (`PEDIR_TIEMPO = false`) no cambia.
+    - [x] **Números en "¡Listo el Día N!"** (idea 3). `frontend` *(componente `ListoElDia` en `EntrenarView.tsx`)* — Hecho el 2026-11-29 (decisión 154): terminó juntando las dos pantallas finales en una (`FinDelDia`), con los tres números en tarjetas con color y un solo botón "Cerrar". El "Cerrar semana" del último día queda solo en Inicio (decisión 158).
+      - **Para qué:** que al terminar el día la persona vea en el momento cuánto hizo, sin ir a Resúmenes.
+      - **Cómo se accede:** al hacer el último paso del día en el modo entrenar, antes de "Día completado".
+      - **Qué ve:** además de los discos, tres números: la duración de la sesión (el reloj, sin el tiempo detenido), las series hechas y los kilos movidos (kilos × repeticiones de lo realizado; el cardio y los isométricos no suman kilos).
+      - **Acciones:** ninguna nueva; "Día completado" sigue igual.
+      - **Datos:** lo que el modo entrenar ya tiene cargado (sesión y series realizadas); si hace falta algo más, se trae de los endpoints que ya existen.
+      - **Antes de construir:** maqueta para el usuario (dónde van los números y con qué tamaño).
+      - **Criterios:** los tres números coinciden con los del Resumen del día de Progreso para la misma sesión; un día de solo cardio no muestra "0 kg" (o lo resuelve como diga la maqueta aprobada); se ve bien a 360 px.
+  - **Semana 3 (4 al 10/12): partir el backend y la columna "Antes".**
+    - [ ] Partir `routers/weeks.py` (1.166 líneas al 2026-11-29), con los tests como red de seguridad.
+    - [ ] **Columna "Antes" en la tabla de series** (idea 2). `frontend` *(componente `TablaSeries.tsx`)*
+      - **Para qué:** que en cada serie se vea lo que se hizo la semana anterior, para saber a qué apuntar sin mirar otra línea.
+      - **Cómo se accede:** modo entrenar, "Series · kilos y reps" debajo de los discos.
+      - **Qué ve:** una columna "Antes" en cada fila con lo realizado en esa serie la semana cerrada anterior de la rutina ("50 × 8"; en cardio, minutos; en isométricos, segundos) o "—" si no hay dato.
+      - **Acciones:** ninguna nueva; la columna es solo de lectura.
+      - **Datos:** `previous` de `GET /weeks/{id}/days/{n}`, que ya llega (hoy lo usa la línea "Semana pasada", `SemanaPasada.tsx`); sin cambios en el backend.
+      - **Antes de construir:** maqueta (si la línea "Semana pasada" se queda o sale del modo entrenar lo decide el usuario).
+      - **Criterios:** la serie N muestra lo realizado en la serie N de la semana anterior; una serie que no existía antes muestra "—"; la primera semana de una rutina muestra "—" en todas; la tabla no se ensancha más que la pantalla a 360 px.
+  - **Semana 4 (11 al 17/12): partir el modo entrenar y la ayuda.**
+    - [ ] Partir `EntrenarView.tsx` (973 líneas al 2026-11-29; el descanso ya vive en `Descanso.tsx`).
+    - [ ] **Ayuda la primera vez en el modo entrenar** (idea 4; va después de partir el archivo). `frontend` *(componente nuevo dentro del modo entrenar)*
+      - **Para qué:** que alguien que entra por primera vez sepa dónde está el ⓘ, la tabla de series, "Serie hecha" y el reloj de descanso. Desde la decisión 155, un cartel tiene que explicar que el descanso arranca solo al tocar "Serie hecha" y señalar la etiqueta "⏱ 1:30" (lo menos obvio de la pantalla).
+      - **Cómo se accede:** sale sola la primera vez que la persona abre el modo entrenar en ese aparato.
+      - **Qué ve:** de 3 a 4 carteles en orden ("1 de 4"), cada uno señalando un elemento de la pantalla con un texto corto.
+      - **Acciones:** "Siguiente" en cada cartel y "Saltar" para cerrar la ayuda; no se vuelve a mostrar.
+      - **Datos:** una marca en el navegador (`localStorage`, por usuario, con `try/catch`); sin backend.
+      - **Antes de construir:** el usuario aprueba qué elementos se señalan y los textos, con una maqueta.
+      - **Criterios:** aparece solo la primera vez; "Saltar" la cierra y no vuelve; no tapa "Serie hecha" ni la barra de abajo; sin `localStorage` (navegador privado) la pantalla funciona igual.
+    - [ ] Incorporar lo que devuelvan las revisiones.
+  - **Cierre (18 y 19/12):** [ ] actualizar `CLAUDE.md` y este backlog y cerrar #41.
+  - **Orden:** las revisiones van primero porque dependen de terceros; los tests antes de partir archivos para no romper sin enterarnos; cada idea va en la semana en que se toca su archivo, y la ayuda del modo entrenar después de partirlo.
+  - **Para decidir después del 19/12 (ideas de Myosin que necesitan diseño del usuario):** récords personales (peso real máximo, no un 1RM estimado; se relaciona con "Logros y récords personales" de Ideas futuras), "Similares" en el panel ⓘ (con la lógica de `ai/swap.py`, solo informativo) y las series por músculo como barras con la franja de R3 en Progreso (cambia lo elegido en la decisión 92).
+  - **Hecho desde que la demo pasó a público (17 al 19/11):** decisiones 143 a 153 (cardio fuera de masa y fuerza, singular y plural en el catálogo, series agrupadas, cuenta de R3, pantalla de cupo agotado de Cloudflare, Cerrar sesión a la Bienvenida, eliminar rutina y semana, "Reabrir semana" solo si se puede, etiqueta "Cerrada", cantidad de sesiones en el calendario), CI con GitHub Actions y Vitest, Next 16.4.6 y "¡Listo el Día N!" con los discos parejos.
 
 ## Tareas definidas que siguen (resumen)
 

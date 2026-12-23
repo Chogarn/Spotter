@@ -1,4 +1,6 @@
-export const API = process.env.NEXT_PUBLIC_API_URL;
+// En desarrollo y con Docker se define (http://localhost:8000). En Vercel no: el backend vive en el
+// mismo sitio, bajo /api (ver vercel.json), y la cookie de sesión viaja sin CORS.
+export const API = process.env.NEXT_PUBLIC_API_URL ?? "/api";
 
 // Todas las llamadas a la API pasan por acá: mandan la cookie de sesión (httpOnly) y, si la sesión
 // no es válida (401), la cierran y llevan a /login. Las de /auth/ las maneja cada pantalla.
@@ -69,7 +71,7 @@ export type Proposal = {
   routine: { days: DayItem[]; notices: string[]; summary?: string | null };
   day_minutes: number[];
   warnings: { rule: string; message: string }[];
-  manual: boolean; // la armó la persona, no la IA (decisión 113)
+  manual: boolean; // la armó la persona, no la IA (decisión 160)
   goal: string;
   level: string;
   // Solo al aceptar: qué quedó creado (la semana, su número y la rutina).
@@ -113,6 +115,7 @@ export type Week = {
   days: { day_index: number; title: string }[];
   // El día empezado y sin completar, si hay uno (decisión 84).
   in_progress_day?: number | null;
+  in_progress_paused?: boolean; // ese día está detenido (decisión 121)
 };
 
 export type Routine = {
@@ -127,6 +130,7 @@ export type Routine = {
   split_type: "full_body" | "upper_lower" | "ppl" | null;
   created_at: string; // cuándo se creó la rutina, "2026-10-26"
   last_week_day_states: DayState[]; // los días de la semana más nueva, en orden
+  deletable: boolean; // sin registros ni propuesta sin resolver: se puede eliminar (decisión 149)
 };
 
 export type RoutineDetail = {
@@ -282,12 +286,15 @@ export type WeekDetail = {
   status: "draft" | "active" | "closed";
   week_start: string;
   split_type: "full_body" | "upper_lower" | "ppl" | null;
+  deletable: boolean; // última semana sin registros y no la única: se puede eliminar (decisión 150)
+  reopenable: boolean; // cerrada, la última de la rutina más reciente y sin otra en curso: se puede reabrir (decisión 151)
   days: {
     day_index: number;
     title: string;
     exercise_count: number;
     minutes: number;
     state: DayState;
+    finished_at?: string | null; // cuándo se tocó "Día completado"
   }[];
 };
 
@@ -301,6 +308,9 @@ export type DayDetail = {
   minutes: number;
   finished_at: string | null; // cuándo se tocó "Día completado"; vacío si el día sigue abierto
   started_at: string | null; // cuándo se tocó "Empezar día" (decisión 82)
+  paused_at?: string | null; // cuándo se tocó "Detener"; vacío si no está detenido (decisión 121)
+  paused_seconds?: number; // segundos detenidos en total: no cuentan en la duración
+  warmup_minutes?: number | null; // la entrada en calor hecha, con sus minutos; vacío si no (decisión 122)
   exercises: ExerciseItem[];
 };
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { tituloDia } from "@/lib/format";
-import { Check, MessageSquare, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, Sparkles, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
@@ -165,8 +165,7 @@ export default function PropuestaView({
     );
   }
 
-  const { days, notices, summary } = propuesta.routine;
-  const totalAvisos = (summary ? 1 : 0) + propuesta.warnings.length + notices.length;
+  const { days, summary } = propuesta.routine;
   const dia = days[diaActual] ?? days[0];
   const conBase = cambios?.has_base ? cambios : null;
   const cambioPorClave = new Map(conBase?.exercises.map((c) => [claveEjercicio(c.name), c]) ?? []);
@@ -174,7 +173,21 @@ export default function PropuestaView({
     ? conBase.exercises.filter((c) => c.status !== "igual").length + conBase.removed.length
     : 0;
   const tipos = Object.fromEntries(days.flatMap((d) => d.exercises.map((e) => [claveEjercicio(e.name), e.kind])));
-  const pestanas = conBase ? (["semana", "cambios", "avisos"] as const) : (["semana", "avisos"] as const);
+  // Sin pestaña Avisos (decisión 134): los avisos del código (reparto, volumen, split, duración,
+  // subidas de peso) siguen guardados en la propuesta, pero no se muestran. El resumen y las notas
+  // de la IA van arriba de la semana. La excepción es la rutina que armó la persona (decisión 160):
+  // ahí los avisos le dicen qué le falta.
+  const pestanas: (typeof pestana)[] = conBase
+    ? ["semana", "cambios"]
+    : propuesta.manual && propuesta.warnings.length > 0
+      ? ["semana", "avisos"]
+      : ["semana"];
+
+  // Vuelve a la pantalla de armar, que la trae de esta propuesta. Navegación completa, como al llegar.
+  function seguirEditando() {
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
+    window.location.assign("/rutina/armar");
+  }
 
   function irADia(i: number) {
     setDiaActual(i);
@@ -187,17 +200,25 @@ export default function PropuestaView({
       <Franja
         aros="amarillo"
         volver={{ href: "/" }}
-        arriba={<p className="m-0 mb-1 text-sm text-primary-foreground/70">{propuesta.manual ? "La armaste vos" : "Propuesta de la IA"}</p>}
-        titulo={propuesta.manual ? "Tu semana 1" : `${days.length} días · ${propuesta.split ? SPLIT_LABELS[propuesta.split] : "Rutina"} · ~${Math.round(propuesta.day_minutes.reduce((a, b) => a + b, 0) / days.length)} min`}
+        arriba={propuesta.manual && <p className="m-0 mb-1 text-sm text-primary-foreground/70">La armaste vos</p>}
+        titulo={propuesta.manual ? "Tu semana 1" : propuesta.split ? SPLIT_LABELS[propuesta.split] : "Rutina"}
         subtitulo={
-          propuesta.manual
-            ? "Revisala: tu semana empieza recién cuando la aceptes."
-            : "La IA propone, vos decidís: nada se guarda hasta que aceptes."
+          <div className="flex flex-wrap gap-2">
+            {[
+              `${days.length} días`,
+              `~${Math.round(propuesta.day_minutes.reduce((a, b) => a + b, 0) / days.length)} min por día`,
+            ].map((texto) => (
+              <span key={texto} className="rounded-full bg-primary-foreground/15 px-3 py-1 text-sm font-semibold text-primary-foreground">
+                {texto}
+              </span>
+            ))}
+          </div>
         }
       />
       <div style={{ ...contenedor, width: "100%", paddingTop: "1.25rem" }}>
 
-      {/* Dos pestañas: la semana día por día y los avisos (resumen, avisos del código y notas). */}
+      {/* Pestañas: en una semana nueva, los cambios; en la rutina propia, los avisos. */}
+      {pestanas.length > 1 && (
       <div role="tablist" aria-label="Propuesta" className="my-3 flex rounded-full bg-muted p-1">
         {pestanas.map((p) => (
           <button
@@ -211,13 +232,26 @@ export default function PropuestaView({
               pestana === p ? "bg-primary text-primary-foreground" : "text-foreground",
             )}
           >
-            {p === "semana" ? "Semana" : p === "cambios" ? `Cambios (${totalCambios})` : `Avisos (${totalAvisos})`}
+            {p === "semana" ? "Semana" : p === "cambios" ? `Cambios (${totalCambios})` : `Avisos (${propuesta.warnings.length})`}
           </button>
         ))}
       </div>
+      )}
 
       {pestana === "semana" ? (
-        <section role="tabpanel" aria-label="Semana">
+        <section role={pestanas.length > 1 ? "tabpanel" : undefined} aria-label="Semana">
+          {/* Solo el resumen de la IA, arriba de los días. Las notas de la IA (`notices`) y los
+              avisos del código (`warnings`) no los ve el usuario (2026-11-14); en desarrollo se
+              muestran con colores para detectar fallas (ver `AvisosDev`). */}
+          {!propuesta.manual && <AvisosDev notas={propuesta.routine.notices} avisos={propuesta.warnings} />}
+          {summary && (
+            <div className="mb-4 grid gap-2.5">
+              <Aviso Icono={Sparkles} destacado>
+                <span className="font-medium">Resumen de la IA</span>
+                <span className="block text-sm text-muted-foreground">{summary}</span>
+              </Aviso>
+            </div>
+          )}
           {/* Una barra por día y flechas, como en el modo entrenar: se ve un día por vez. */}
           <div className="flex items-center gap-1">
             <Flecha
@@ -283,25 +317,10 @@ export default function PropuestaView({
         </section>
       ) : (
         <section role="tabpanel" aria-label="Avisos" className="grid gap-2.5">
-          {totalAvisos === 0 && <p className="text-muted-foreground">No hay avisos para esta semana.</p>}
-          {summary && (
-            <Aviso Icono={Sparkles} destacado>
-              <span className="font-medium">Resumen de la IA</span>
-              <span className="block text-sm text-muted-foreground">{summary}</span>
-            </Aviso>
-          )}
-          {propuesta.manual && propuesta.warnings.length > 0 && (
-            <p className="m-0 text-muted-foreground">Son avisos: podés aceptarla igual.</p>
-          )}
+          <p className="m-0 text-muted-foreground">Son avisos: podés aceptarla igual.</p>
           {propuesta.warnings.map((w, i) => (
-            <Aviso key={`w${i}`} Icono={TriangleAlert}>
+            <Aviso key={i} Icono={TriangleAlert}>
               {w.message}
-            </Aviso>
-          ))}
-          {notices.map((n, i) => (
-            <Aviso key={`n${i}`} Icono={MessageSquare}>
-              <span className="text-muted-foreground">Nota de la IA: </span>
-              {n}
             </Aviso>
           ))}
         </section>
@@ -331,7 +350,7 @@ export default function PropuestaView({
             size="xl"
             className="flex-1"
             type="button"
-            onClick={() => (propuesta.manual ? router.push("/rutina/armar") : resolver("discard"))}
+            onClick={propuesta.manual ? seguirEditando : () => resolver("discard")}
             disabled={trabajando}
           >
             {propuesta.manual ? "Seguir editando" : "Descartar"}
@@ -352,7 +371,37 @@ export default function PropuestaView({
   );
 }
 
-// Un aviso de la pestaña Avisos, con su ícono. El resumen de la IA va destacado en amarillo.
+// El resumen o una nota de la IA, arriba de la semana, con su ícono. El resumen de la IA va destacado en amarillo.
+// Solo en desarrollo (NODE_ENV se fija al compilar: en producción no se dibuja nada). Avisos del
+// código en amarillo (con la regla que falló) y notas de la IA en azul. Para grabar videos se
+// apaga con `localStorage["spotter:sin-avisos-dev"] = "1"`.
+function AvisosDev({ notas, avisos }: { notas: string[]; avisos: { rule: string; message: string }[] }) {
+  if (process.env.NODE_ENV === "production") return null;
+  try {
+    if (window.localStorage.getItem("spotter:sin-avisos-dev") === "1") return null;
+  } catch {
+    // sin almacenamiento: se muestra igual
+  }
+  if (!notas?.length && !avisos?.length) return null;
+  return (
+    <div className="mb-4 grid gap-2 rounded-2xl border-2 border-dashed border-disco-tinta/30 p-2.5">
+      <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">Solo en desarrollo</p>
+      {avisos?.map((a, i) => (
+        <div key={`a${i}`} className="rounded-xl border-2 border-disco-amarillo bg-disco-amarillo/20 p-3 text-sm">
+          <span className="font-medium">Aviso del código · {a.rule}: </span>
+          {a.message}
+        </div>
+      ))}
+      {notas?.map((n, i) => (
+        <div key={`n${i}`} className="rounded-xl border-2 border-disco-azul bg-disco-azul/10 p-3 text-sm">
+          <span className="font-medium">Nota de la IA: </span>
+          {n}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function Aviso({
   Icono,
   destacado = false,

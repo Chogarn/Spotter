@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import select
@@ -70,7 +70,7 @@ def get_own_proposal(db: Session, user: User, proposal_id: int) -> PlanProposal:
 
 
 def require_allowed_days(level: Level, days: int) -> None:
-    permitidos = allowed_days(level)  # R12 para principiantes, R11 para el resto
+    permitidos = allowed_days(level)  # decisión 126: de 3 a 6 para todos
     if days not in permitidos:
         raise HTTPException(
             status_code=422,
@@ -83,6 +83,15 @@ def require_pending(proposal: PlanProposal) -> None:
         raise HTTPException(status_code=409, detail="Esa propuesta ya fue resuelta")
 
 
+# Encabezado con el motivo de una generación fallida, para que la pantalla explique cada caso a su
+# manera: "ia_no_respondio" (la IA caída, saturada o lenta), "tope_minuto", "tope_dia" y "reglas" (la
+# rutina no pasó la validación). El mensaje (`detail`) sigue igual para quien lea la API.
+ERROR_CODE = "X-Error-Code"
+# En el tope diario: cuándo vuelve a haber cuota (ISO 8601, UTC). Cada proveedor reinicia a otra hora
+# (Gemini, medianoche del Pacífico; Cloudflare, 00:00 UTC; decisión 139).
+RESET_AT = "X-Reset-At"
+
+
 @router.post("/generate", response_model=ProposalOut, status_code=201)
 def generate(
     data: GenerateIn,
@@ -91,6 +100,14 @@ def generate(
 ) -> ProposalOut:
     """Pide a la IA una semana: de una rutina existente o de una nueva. Solo guarda una propuesta."""
     goal, level = data.goal, data.level
+    # Sin consentimiento de salud no se manda nada a la IA (art. 9 RGPD; decisión del 2026-11-12).
+    if user.profile is not None and user.profile.health_consent_at is None:
+        raise HTTPException(
+            status_code=403,
+            detail="Para generar rutinas hace falta tu consentimiento para los datos de salud. "
+            "Podés darlo en Perfil › Cuenta › Datos de salud.",
+            headers={ERROR_CODE: "sin_consentimiento"},
+        )
     if data.routine_id is not None:
         routine = db.get(Routine, data.routine_id)
         if routine is None or routine.user_id != user.id:
@@ -140,28 +157,45 @@ def generate(
             raise HTTPException(
                 status_code=429,
                 detail="Llegaste al tope de llamadas por minuto. Probá de nuevo en un minuto.",
-                headers={"Retry-After": "60"},
+                headers={"Retry-After": "60", ERROR_CODE: "tope_minuto"},
             ) from None
+        headers = {ERROR_CODE: "tope_dia"}
+        if error.reset_at is not None:
+            headers[RESET_AT] = error.reset_at.isoformat()
         raise HTTPException(
-            status_code=429, detail="Llegaste al tope diario de la IA. Probá mañana."
+            status_code=429,
+            detail="Llegaste al tope diario de la IA. Probá mañana.",
+            headers=headers,
         ) from None
-    except AiUpstreamError:
-        raise HTTPException(
-            status_code=502,
-            detail="La IA no respondió (puede haber tardado demasiado). Probá de nuevo.",
-        ) from None
+    except AiUpstreamError as error:
+        if error.quota_exhausted:
+            # El cupo diario de Cloudflare se acabó (cuenta toda la cuenta, no solo la app): misma
+            # pantalla que el tope diario propio, con el reinicio de las 00:00 UTC.
+            ahora = datetime.now(timezone.utc)
+            reinicio = (ahora + timedelta(days=1)).replace(hour=0, minute=0, second=0, microsecond=0)
+            raise HTTPException(
+                status_code=429,
+                detail="Se acabó el cupo diario de la IA. Probá mañana.",
+                headers={ERROR_CODE: "tope_dia", RESET_AT: reinicio.isoformat()},
+            ) from None
+        if error.overloaded:
+            detail = "La IA está saturada en este momento. Probá de nuevo en un rato."
+        else:
+            detail = "La IA no respondió (puede haber tardado demasiado). Probá de nuevo."
+        raise HTTPException(status_code=502, detail=detail, headers={ERROR_CODE: "ia_no_respondio"}) from None
     except GenerationFailed as error:
         # Mostrar algunos motivos concretos evita que un rechazo por reglas parezca una caída
-        # de Gemini. La respuesta de la IA ya se recibió; se agotaron los intentos de corrección.
+        # de la IA. La respuesta de la IA ya se recibió; se agotaron los intentos de corrección.
         motivos = " ".join(error.problems[:3])
         if len(error.problems) > 3:
             motivos += f" (y {len(error.problems) - 3} problemas más)"
         raise HTTPException(
             status_code=502,
             detail=(
-                "Gemini respondió, pero la rutina no pasó las reglas después de varios intentos. "
+                "La IA respondió, pero la rutina no pasó las reglas. "
                 f"Motivos: {motivos or 'la propuesta no cumplió la validación.'}"
             ),
+            headers={ERROR_CODE: "reglas"},
         ) from None
 
 
@@ -171,7 +205,7 @@ def create_manual(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ProposalOut:
-    """La rutina que armó la persona (decisión 113). Sin IA: queda pendiente, como las demás, y se
+    """La rutina que armó la persona (decisión 160). Sin IA: queda pendiente, como las demás, y se
     escribe en el plan recién al aceptarla. Las reglas de entrenamiento avisan pero no bloquean."""
     if user.profile is None:
         raise HTTPException(status_code=409, detail="Completá tu perfil primero")

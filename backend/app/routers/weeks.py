@@ -14,6 +14,7 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.enums import ExerciseKind, LoadFeel, PainLevel, PlanStatus, ProposalKind, ProposalStatus
 from app.measurements import record
+from app.records import routines_with_pending_proposal, weeks_with_records
 from app.models import (
     ExerciseCompletion,
     PlanDay,
@@ -39,6 +40,8 @@ from app.schemas import (
     RealSetOut,
     ResultSetOut,
     SetEntryIn,
+    WarmupIn,
+    WarmupOut,
     WeekDayItemOut,
     WeekDetailOut,
     WeekMusclesOut,
@@ -121,14 +124,42 @@ def open_session(db: Session, user: User, day: PlanDay) -> WorkoutSession:
         raise HTTPException(
             status_code=409, detail="El día está completado: reabrilo para corregir"
         )
+    elif session.paused_at is not None:
+        raise HTTPException(status_code=409, detail="El día está en pausa: retomalo para seguir")
     return session
+
+
+def end_pause(session: WorkoutSession, now: datetime) -> None:
+    """Suma lo que estuvo detenido y saca la pausa (decisión 121)."""
+    if session.paused_at is not None:
+        desde = session.paused_at
+        if desde.tzinfo is None:  # SQLite (los tests) guarda la hora sin zona: es UTC
+            desde = desde.replace(tzinfo=timezone.utc)
+        session.paused_seconds = (session.paused_seconds or 0) + max(
+            0, round((now - desde).total_seconds())
+        )
+        session.paused_at = None
+
+
+def day_status(session: WorkoutSession | None) -> DayStatusOut:
+    if session is None:
+        return DayStatusOut(finished_at=None)
+    return DayStatusOut(
+        finished_at=session.finished_at,
+        started_at=session.started_at,
+        paused_at=session.paused_at,
+        paused_seconds=session.paused_seconds or 0,
+    )
 
 
 def measured_minutes(session: WorkoutSession | None) -> int | None:
     """Lo que tardó el día (decisión 82): de "Empezar día" a "Día completado". Nulo si falta alguno."""
     if session is None or session.started_at is None or session.finished_at is None:
         return None
-    seconds = (session.finished_at - session.started_at).total_seconds()
+    # Lo que estuvo detenido no cuenta (decisión 121).
+    seconds = (session.finished_at - session.started_at).total_seconds() - (
+        session.paused_seconds or 0
+    )
     return max(0, round(seconds / 60)) if seconds >= 0 else None
 
 
@@ -332,20 +363,23 @@ def get_active_week(
     week = active_week(db, user.id)
     if week is None:
         raise HTTPException(status_code=404, detail="No tenés una semana activa")
+    # El día empezado y sin completar (decisión 84), y si está detenido (decisión 121).
+    en_curso = next(
+        (
+            (d.day_index, s.paused_at is not None)
+            for d in week.days
+            if (s := day_session(db, user, d)) is not None
+            and s.started_at is not None
+            and s.finished_at is None
+        ),
+        None,
+    )
     return WeekOut(
         id=week.id,
         week_start=week.week_start,
         days=[{"day_index": d.day_index, "title": d.title} for d in week.days],
-        in_progress_day=next(
-            (
-                d.day_index
-                for d in week.days
-                if (s := day_session(db, user, d)) is not None
-                and s.started_at is not None
-                and s.finished_at is None
-            ),
-            None,
-        ),
+        in_progress_day=en_curso[0] if en_curso else None,
+        in_progress_paused=bool(en_curso) and en_curso[1],
     )
 
 
@@ -416,16 +450,54 @@ def get_week(
         week_start=week.week_start,
         closing_note=week.closing_note,
         split_type=week.routine.split_type,
-        days=[
-            WeekDayItemOut(
-                day_index=d.day_index,
-                title=d.title,
-                exercise_count=len(d.exercises),
-                minutes=day_minutes(d),
-                state=day_state(day_entries(db, d), day_session(db, user, d)),
-            )
-            for d in week.days
-        ],
+        deletable=week_delete_block(db, user, week) is None,
+        reopenable=reopen_block(db, user, week) is None,
+        days=[week_day_item(db, user, d) for d in week.days],
+    )
+
+
+def week_delete_block(db: Session, user: User, week: WeekPlan) -> str | None:
+    """Por qué esta semana no se puede eliminar (decisión 150), o None si se puede. Solo se
+    elimina la última semana de una rutina que no tiene nada registrado, no es la única y no
+    tiene una propuesta sin resolver."""
+    if week.id in weeks_with_records(db, user):
+        return "La semana tiene registros: no se puede eliminar"
+    if week.routine_id in routines_with_pending_proposal(db, user):
+        return "Tenés una propuesta de esta rutina sin resolver: aceptala o descartala antes"
+    weeks = routine_weeks(db, week.routine_id)
+    if weeks[-1].id != week.id:
+        return "Solo se puede eliminar la última semana de la rutina"
+    if len(weeks) == 1:
+        return "Es la única semana de la rutina: eliminá la rutina"
+    return None
+
+
+@router.delete("/{week_id}", status_code=204)
+def delete_week(
+    week_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> None:
+    """Elimina la última semana de una rutina si no tiene registros (decisión 150): sus días,
+    ejercicios y series planificadas, el comentario de cierre y el resumen de la IA. 409 si no se puede."""
+    week, _ = get_own_week(db, user, week_id)
+    motivo = week_delete_block(db, user, week)
+    if motivo is not None:
+        raise HTTPException(status_code=409, detail=motivo)
+    # Las sesiones vacías de sus días quedarían sueltas (la base solo les borra el vínculo al día).
+    day_ids = select(PlanDay.id).where(PlanDay.week_plan_id == week.id)
+    db.execute(delete(WorkoutSession).where(WorkoutSession.plan_day_id.in_(day_ids)))
+    db.delete(week)  # los días, ejercicios y series se van por cascada
+    db.commit()
+
+
+def week_day_item(db: Session, user: User, day: PlanDay) -> WeekDayItemOut:
+    session = day_session(db, user, day)
+    return WeekDayItemOut(
+        day_index=day.day_index,
+        title=day.title,
+        exercise_count=len(day.exercises),
+        minutes=day_minutes(day),
+        state=day_state(day_entries(db, day), session),
+        finished_at=session.finished_at if session is not None else None,
     )
 
 
@@ -552,6 +624,30 @@ def close_week(
     )
 
 
+def reopen_block(db: Session, user: User, week: WeekPlan) -> str | None:
+    """Por qué esta semana no se puede reabrir (decisión 66), o None si se puede. Lo usan el
+    endpoint y `reopenable` de la semana (decisión 151), para que el botón solo aparezca cuando
+    va a funcionar."""
+    if week.status != PlanStatus.CLOSED:
+        return "Esa semana ya está en curso"
+    if routine_weeks(db, week.routine_id)[-1].id != week.id:
+        return "Solo se puede reabrir la última semana de la rutina"
+    if week.routine_id != current_routine_id(db, user.id):
+        return "Esa rutina ya terminó: solo se reabre la rutina más reciente"
+    if active_week(db, user.id) is not None:
+        return "Ya tenés una semana en curso: cerrala antes de reabrir otra"
+    pending = db.scalar(
+        select(PlanProposal.id).where(
+            PlanProposal.user_id == user.id,
+            PlanProposal.kind.in_((ProposalKind.GENERATE, ProposalKind.WEEK_CLOSE)),
+            PlanProposal.status == ProposalStatus.PENDING,
+        )
+    )
+    if pending is not None:
+        return "Tenés una propuesta sin revisar: aceptala o descartala antes de reabrir esta semana"
+    return None
+
+
 @router.post("/{week_id}/reopen", response_model=WeekSummaryOut)
 def reopen_week(
     week_id: int,
@@ -565,32 +661,9 @@ def reopen_week(
     El comentario de cierre se borra: al volver a cerrarla se escribe uno nuevo.
     """
     week, number = get_own_week(db, user, week_id)
-    if week.status != PlanStatus.CLOSED:
-        raise HTTPException(status_code=409, detail="Esa semana ya está en curso")
-    if routine_weeks(db, week.routine_id)[-1].id != week.id:
-        raise HTTPException(
-            status_code=409, detail="Solo se puede reabrir la última semana de la rutina"
-        )
-    if week.routine_id != current_routine_id(db, user.id):
-        raise HTTPException(
-            status_code=409, detail="Esa rutina ya terminó: solo se reabre la rutina más reciente"
-        )
-    if active_week(db, user.id) is not None:
-        raise HTTPException(
-            status_code=409, detail="Ya tenés una semana en curso: cerrala antes de reabrir otra"
-        )
-    pending = db.scalar(
-        select(PlanProposal.id).where(
-            PlanProposal.user_id == user.id,
-            PlanProposal.kind.in_((ProposalKind.GENERATE, ProposalKind.WEEK_CLOSE)),
-            PlanProposal.status == ProposalStatus.PENDING,
-        )
-    )
-    if pending is not None:
-        raise HTTPException(
-            status_code=409,
-            detail="Tenés una propuesta sin revisar: aceptala o descartala antes de reabrir esta semana",
-        )
+    motivo = reopen_block(db, user, week)
+    if motivo is not None:
+        raise HTTPException(status_code=409, detail=motivo)
     week.status = PlanStatus.ACTIVE
     week.closed_at = None
     week.closing_note = None
@@ -629,6 +702,9 @@ def get_day(
         minutes=day_minutes(day),
         finished_at=None if session is None else session.finished_at,
         started_at=None if session is None else session.started_at,
+        paused_at=None if session is None else session.paused_at,
+        paused_seconds=0 if session is None else (session.paused_seconds or 0),
+        warmup_minutes=None if session is None else session.warmup_minutes,
         exercises=[
             exercise_out(e, entries, done.get(e.id), previous.get(e.exercise_id))
             for e in day.exercises
@@ -951,7 +1027,7 @@ def start_day(
     if session.started_at is None:
         session.started_at = datetime.now(timezone.utc)
     db.commit()
-    return DayStatusOut(finished_at=None, started_at=session.started_at)
+    return day_status(session)
 
 
 @router.post("/{week_id}/days/{day_index}/complete", response_model=DayStatusOut)
@@ -970,9 +1046,105 @@ def complete_day(
         session = WorkoutSession(user_id=user.id, plan_day_id=day.id)
         db.add(session)
     if session.finished_at is None:
-        session.finished_at = datetime.now(timezone.utc)
+        now = datetime.now(timezone.utc)
+        end_pause(session, now)  # completar un día detenido lo retoma y lo cierra
+        session.finished_at = now
     db.commit()
-    return DayStatusOut(finished_at=session.finished_at, started_at=session.started_at)
+    return day_status(session)
+
+
+def started_session(db: Session, user: User, week_id: int, day_index: int) -> WorkoutSession:
+    """La sesión de un día empezado y sin completar; 409 si no lo está."""
+    week, _ = get_own_week(db, user, week_id)
+    day = find_day(week, day_index)
+    require_active(week)
+    session = day_session(db, user, day)
+    if session is None or session.started_at is None:
+        raise HTTPException(status_code=409, detail="El día no está empezado")
+    if session.finished_at is not None:
+        raise HTTPException(status_code=409, detail="El día está completado: reabrilo para corregir")
+    return session
+
+
+@router.post("/{week_id}/days/{day_index}/pause", response_model=DayStatusOut)
+def pause_day(
+    week_id: int,
+    day_index: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DayStatusOut:
+    """Detener (decisión 121): frena el reloj del día y lo deja de dar por "en curso" hasta
+    retomarlo. Lo registrado no se toca. Si ya estaba detenido, no cambia nada."""
+    session = started_session(db, user, week_id, day_index)
+    if session.paused_at is None:
+        session.paused_at = datetime.now(timezone.utc)
+        db.commit()
+    return day_status(session)
+
+
+@router.post("/{week_id}/days/{day_index}/resume", response_model=DayStatusOut)
+def resume_day(
+    week_id: int,
+    day_index: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DayStatusOut:
+    """Retomar (decisión 121): el reloj sigue desde donde se detuvo."""
+    session = started_session(db, user, week_id, day_index)
+    end_pause(session, datetime.now(timezone.utc))
+    db.commit()
+    return day_status(session)
+
+
+@router.post("/{week_id}/days/{day_index}/restart", response_model=DayStatusOut)
+def restart_day(
+    week_id: int,
+    day_index: int,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> DayStatusOut:
+    """Reiniciar (decisión 121): el día vuelve a como estaba antes de empezarlo. Borra lo registrado
+    (series y ejercicios marcados) y el reloj queda en cero y apagado, así que el día deja de estar
+    en curso hasta que se vuelva a tocar "Empezar". El plan no cambia."""
+    session = started_session(db, user, week_id, day_index)
+    unstart(db, session)
+    db.commit()
+    db.refresh(session)
+    return day_status(session)
+
+
+def unstart(db: Session, session: WorkoutSession) -> None:
+    """Deja el día como si nunca se hubiera empezado: borra lo registrado (series, ejercicios
+    marcados y entrada en calor) y el reloj queda en cero y apagado. Lo usan Reiniciar (decisión
+    121) y Reabrir día (decisión 123). El plan no cambia."""
+    db.execute(delete(SetEntry).where(SetEntry.session_id == session.id))
+    db.execute(delete(ExerciseCompletion).where(ExerciseCompletion.session_id == session.id))
+    session.finished_at = None
+    session.started_at = None
+    session.paused_at = None
+    session.paused_seconds = 0
+    session.warmup_minutes = None
+
+
+@router.put("/{week_id}/days/{day_index}/warmup", response_model=WarmupOut)
+def save_warmup(
+    week_id: int,
+    day_index: int,
+    data: WarmupIn,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> WarmupOut:
+    """Entrada en calor hecha (decisión 122): guarda los minutos que midió el cronómetro al tocar
+    "Finalizar". Solo en un día con entrada en calor, abierto y sin detener."""
+    week, _ = get_own_week(db, user, week_id)
+    day = find_day(week, day_index)
+    require_active(week)
+    if not day.mobility_notes:
+        raise HTTPException(status_code=409, detail="Este día no tiene entrada en calor")
+    session = open_session(db, user, day)
+    session.warmup_minutes = data.minutes
+    db.commit()
+    return WarmupOut(warmup_minutes=session.warmup_minutes)
 
 
 @router.post("/{week_id}/days/{day_index}/reopen", response_model=DayStatusOut)
@@ -982,13 +1154,13 @@ def reopen_day(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> DayStatusOut:
-    """Reabre un día completado para corregirlo."""
+    """Reabre un día completado (decisión 123): vuelve a quedar sin hacer, como si nunca se hubiera
+    empezado. Borra lo registrado; un día sin completar no cambia."""
     week, _ = get_own_week(db, user, week_id)
     day = find_day(week, day_index)
     require_active(week)
     session = day_session(db, user, day)
     if session is not None and session.finished_at is not None:
-        session.finished_at = None
-        session.started_at = None  # el contador vuelve a empezar al retomar (decisión 82)
+        unstart(db, session)
         db.commit()
     return DayStatusOut(finished_at=None)

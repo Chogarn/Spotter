@@ -1,11 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
-from sqlalchemy import select
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user
 from app.enums import ExerciseKind, PlanStatus
-from app.models import Exercise, Routine, SetEntry, User
+from app.models import Exercise, PlanDay, Routine, SetEntry, User, WeekPlan, WorkoutSession
+from app.records import routines_with_pending_proposal, routines_with_records
 from app.routers.weeks import day_entries, week_day_states
 from app.schemas import (
     ExerciseHistoryOut,
@@ -20,8 +21,12 @@ from app.schemas import (
 router = APIRouter(prefix="/routines", tags=["routines"])
 
 
-def routine_summary(db: Session, user: User, routine: Routine) -> RoutineSummaryOut:
+def routine_summary(
+    db: Session, user: User, routine: Routine, undeletable: set[int] | None = None
+) -> RoutineSummaryOut:
     weeks = routine.weeks  # de la más vieja a la más nueva
+    if undeletable is None:
+        undeletable = routines_with_records(db, user) | routines_with_pending_proposal(db, user)
     return RoutineSummaryOut(
         id=routine.id,
         name=routine.name,
@@ -34,6 +39,7 @@ def routine_summary(db: Session, user: User, routine: Routine) -> RoutineSummary
         split_type=routine.split_type,
         created_at=routine.created_at.date(),
         last_week_day_states=week_day_states(db, user, weeks[-1]) if weeks else [],
+        deletable=routine.id not in undeletable,
     )
 
 
@@ -54,7 +60,8 @@ def list_routines(
         .where(Routine.user_id == user.id)
         .order_by(Routine.created_at.desc(), Routine.id.desc())
     )
-    return [routine_summary(db, user, r) for r in routines]
+    undeletable = routines_with_records(db, user) | routines_with_pending_proposal(db, user)
+    return [routine_summary(db, user, r, undeletable) for r in routines]
 
 
 @router.get("/{routine_id}", response_model=RoutineDetailOut)
@@ -187,3 +194,31 @@ def rename_routine(
     routine.name = name
     db.commit()
     return routine_summary(db, user, routine)
+
+
+@router.delete("/{routine_id}", status_code=204)
+def delete_routine(
+    routine_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> None:
+    """Elimina una rutina sin registros (decisión 149): sus semanas, días, ejercicios y series
+    planificadas. Si hay algo registrado, o una propuesta de esa rutina sin resolver, responde 409."""
+    routine = get_own_routine(db, user, routine_id)
+    if routine.id in routines_with_records(db, user):
+        raise HTTPException(
+            status_code=409, detail="La rutina tiene registros: no se puede eliminar"
+        )
+    if routine.id in routines_with_pending_proposal(db, user):
+        raise HTTPException(
+            status_code=409,
+            detail="Tenés una propuesta de esta rutina sin resolver: aceptala o descartala antes",
+        )
+    # Las sesiones vacías de sus días (por ejemplo, un día que se empezó y se reinició) quedarían
+    # sueltas, porque la base solo les borra el vínculo al día. No tienen series ni marcas.
+    day_ids = (
+        select(PlanDay.id)
+        .join(WeekPlan, PlanDay.week_plan_id == WeekPlan.id)
+        .where(WeekPlan.routine_id == routine.id)
+    )
+    db.execute(delete(WorkoutSession).where(WorkoutSession.plan_day_id.in_(day_ids)))
+    db.delete(routine)  # las semanas, días, ejercicios y series se van por cascada
+    db.commit()

@@ -8,7 +8,7 @@ import { InfoEjercicio } from "@/components/InfoEjercicio";
 import { Button } from "@/components/ui/button";
 import { type EjercicioCatalogo, itemInicial, type ItemArmado, MEDIDA, MUSCULO } from "@/lib/armar";
 
-// Pantalla completa con los números de un ejercicio. Todas las series son iguales (decisión 113).
+// Pantalla completa con los números de un ejercicio. Todas las series son iguales (decisión 160).
 export function EditarSeries({
   ejercicio,
   objetivo,

@@ -1,4 +1,4 @@
-"""La rutina que arma la persona (decisión 113), sin IA y sin llamadas a Gemini.
+"""La rutina que arma la persona (decisión 160), sin IA y sin llamadas a Gemini.
 
 Se convierte en una `RoutineProposal` común, con las etiquetas del catálogo: así usa la misma
 vista previa, el mismo "Aceptar" y el mismo historial que una rutina de la IA.
@@ -93,12 +93,13 @@ def build_routine(days: list[ManualDayIn], level: Level) -> RoutineProposal:
 
 
 def manual_warnings(routine: RoutineProposal, goal: Goal, level: Level) -> list[Issue]:
-    """Las reglas de siempre, pero todas como aviso (decisión 113).
+    """Las reglas de siempre, pero todas como aviso (decisión 160).
 
     Los avisos de volumen por grupo se juntan en uno o dos: a mano pueden salir los seis a la vez.
+    El de los pesos que faltan no va: es una corrección para la IA y acá el peso es opcional.
     """
     result = validate_routine(routine, goal, level)
-    issues = [i for i in result.errors + result.warnings if i.muscle is None]
+    issues = [i for i in result.errors + result.warnings if i.muscle is None and i.rule != "Peso"]
     volume = GROUP_VOLUME.get(goal)
     if volume is None:
         return issues

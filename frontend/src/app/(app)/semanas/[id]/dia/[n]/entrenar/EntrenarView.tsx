@@ -1,22 +1,28 @@
 "use client";
 
-import { Pencil, X } from "lucide-react";
+import { ChevronDown, ChevronUp, Pause, Play, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { use, useEffect, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 
+import { Confirmar } from "@/components/Confirmar";
+import { PasoConReloj, PasoHecho } from "@/components/Cronometro";
 import { ContadorSesion } from "@/components/ContadorSesion";
-import { BotonDescanso, RelojCircular, useDescanso } from "@/components/Descanso";
-import { Disco } from "@/components/Disco";
+import { BotonDescanso, EtiquetaDescanso, ListoDescanso, RelojCircular, useDescanso } from "@/components/Descanso";
+import { Disco, DiscosSemana } from "@/components/Disco";
+import { Festejo } from "@/components/Festejo";
 import { InfoEjercicio } from "@/components/InfoEjercicio";
 import { Flecha } from "@/components/Flecha";
 import { DoneControl } from "@/components/DoneControl";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { usePeriodo } from "@/components/SelectorPeriodo";
 import { SetRow } from "@/components/SetRow";
+import { TablaSeries, cuerpoDeSerie, distintoDelPlan } from "@/components/TablaSeries";
 import { Button } from "@/components/ui/button";
-import { readError, type DayDetail, type ExerciseItem, type SetItem, apiFetch } from "@/lib/api";
-import { differsFromPlan, estaHecho, realAsSet, setText, summarize } from "@/lib/format";
+import { readError, type DayDetail, type DayState, type ExerciseItem, type SetItem, type WeekDetail, apiFetch } from "@/lib/api";
+import { calorHecha, estaHecho, realAsSet, setText, summarize, tituloDia } from "@/lib/format";
+import { borrarCronosDelDia } from "@/lib/cronometro";
+import { minutosDeSesion, numerosDelDia } from "@/lib/cierreDia";
 import { cn } from "cn";
 import { Cargando } from "@/components/Cargando";
 
@@ -24,13 +30,9 @@ import { Cargando } from "@/components/Cargando";
 type Posicion = { ej: number; serie: number };
 
 // La entrada en calor (`mobility_notes`) va como un paso antes del primer ejercicio. No tiene
-// series ni se guarda: no cuenta en los ejercicios hechos.
+// series ni cuenta en los ejercicios hechos; queda hecha al tocar "Finalizar" en su cronómetro,
+// que guarda los minutos (decisión 122), o, como antes, en cuanto hay algo registrado (`calorHecha`).
 const CALOR = -1;
-
-// Se da por hecha en cuanto hay algo registrado en el día.
-function empezoElDia(dia: DayDetail): boolean {
-  return dia.exercises.some((e) => estaHecho(e) || e.sets.some((s) => s.real));
-}
 
 // La primera serie sin registrar del ejercicio; si están todas, la última (falta cerrarlo).
 function serieInicial(ejercicio: ExerciseItem): number {
@@ -81,7 +83,7 @@ function posicionInicial(
     return { ej: pedido, serie: serieInicial(dia.exercises[pedido]) };
   }
   if (registra && guardada) return guardada;
-  if (dia.mobility_notes && (!registra || !empezoElDia(dia))) return { ej: CALOR, serie: 0 };
+  if (dia.mobility_notes && (!registra || !calorHecha(dia))) return { ej: CALOR, serie: 0 };
   const ej = registra ? dia.exercises.findIndex((e) => !estaHecho(e)) : 0;
   return ej === -1 ? null : { ej, serie: serieInicial(dia.exercises[ej]) };
 }
@@ -104,7 +106,9 @@ export default function EntrenarView({
   const [pos, setPos] = useState<Posicion | null>(null);
   const [error, setError] = useState("");
   const [trabajando, setTrabajando] = useState(false);
-  const [corrigiendo, setCorrigiendo] = useState(false);
+  // El recuadro que confirma "Reiniciar el día" (borra lo registrado; decisión 121).
+  const [confirmarReinicio, setConfirmarReinicio] = useState(false);
+  const descanso = useDescanso();
 
   useEffect(() => {
     apiFetch(`/weeks/${id}/days/${n}`)
@@ -184,56 +188,163 @@ export default function EntrenarView({
     return res.json();
   }
 
-  // Cierra el ejercicio y pasa al siguiente sin hacer (o al final, si no queda ninguno).
-  async function terminarEjercicio(d: DayDetail, ej: number) {
+  // Guarda lo realizado en una serie con los números de la tabla; si falla, deja el mensaje.
+  async function guardarSerie(serie: SetItem, valores: SetItem, kind: ExerciseItem["kind"]): Promise<SetItem | null> {
+    const res = await apiFetch(`/weeks/${actual.week_id}/days/${actual.day_index}/sets/${serie.id}`, {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(cuerpoDeSerie(kind, valores)),
+    });
+    if (!res.ok) {
+      setError(await readError(res));
+      return null;
+    }
+    return res.json();
+  }
+
+  // Cierra el ejercicio y pasa al siguiente sin hacer (o al final, si no queda ninguno). Devuelve
+  // a cuál pasó.
+  async function terminarEjercicio(d: DayDetail, ej: number): Promise<number | null> {
     const ejercicio = await llamar<ExerciseItem>(`/exercises/${d.exercises[ej].id}/done`);
-    if (!ejercicio) return;
+    if (!ejercicio) return null;
     const nuevo = conEjercicio(d, ejercicio);
     setDia(nuevo);
     const siguiente = proximoEjercicio(nuevo, ej);
-    setCorrigiendo(false);
     setPos(siguiente === null ? null : { ej: siguiente, serie: serieInicial(nuevo.exercises[siguiente]) });
+    return siguiente;
   }
 
-  // El botón grande: marca la serie, pasa a la siguiente o cierra el ejercicio, según toque.
-  async function avanzar() {
-    if (!pos) return;
+  // Arranca el descanso sola al hacer una serie (decisión 155), con el descanso del ejercicio que se
+  // acaba de hacer. `destino` es donde se va a ver: el mismo ejercicio o, tras la última serie, el
+  // siguiente. Antes de un cardio no hay descanso (su pantalla es otro cronómetro).
+  function descansar(segundos: number | null, destino: number) {
+    const ejercicio = actual.exercises[destino];
+    if (segundos === null || ejercicio.kind === "cardio") return;
+    descanso.iniciar({
+      segundos,
+      clave: `${actual.week_id}-${actual.day_index}-${destino}`,
+      href: `/semanas/${actual.week_id}/dia/${actual.day_index}/entrenar?ejercicio=${destino + 1}`,
+      nombre: ejercicio.name,
+    });
+  }
+
+  // El botón grande: marca la serie, pasa a la siguiente o cierra el ejercicio, según toque. Con
+  // `valores` (lo cambiado en la tabla de series), la serie se guarda con esos números; sin ellos,
+  // con lo planificado.
+  async function avanzar(valores: SetItem | null): Promise<boolean> {
+    if (!pos) return false;
     setError("");
     setTrabajando(true);
     try {
       let d = actual;
       const serie = d.exercises[pos.ej].sets[pos.serie];
-      if (!serie.real) {
-        const guardada = await llamar<SetItem>(`/sets/${serie.id}/done`);
-        if (!guardada) return;
+      // Solo una serie recién hecha arranca el descanso; "Siguiente serie" o "Terminar ejercicio"
+      // sobre una ya hecha, no.
+      const recienHecha = !serie.real;
+      if (recienHecha) {
+        const guardada = valores
+          ? await guardarSerie(serie, valores, d.exercises[pos.ej].kind)
+          : await llamar<SetItem>(`/sets/${serie.id}/done`);
+        if (!guardada) return false;
         d = conSerie(d, guardada);
         setDia(d);
       }
+      const segundos = d.exercises[pos.ej].rest_seconds;
       const libre = d.exercises[pos.ej].sets.findIndex((s) => !s.real);
-      if (libre === -1) await terminarEjercicio(d, pos.ej);
-      else setPos({ ej: pos.ej, serie: libre });
+      if (libre === -1) {
+        const siguiente = await terminarEjercicio(d, pos.ej);
+        if (recienHecha && siguiente !== null) descansar(segundos, siguiente);
+      } else {
+        setPos({ ej: pos.ej, serie: libre });
+        if (recienHecha) descansar(segundos, pos.ej);
+      }
+      return true;
     } catch {
       setError("No se pudo conectar con el servidor");
+      return false;
     } finally {
       setTrabajando(false);
     }
   }
 
-  async function completarDia() {
+  // "Cerrar" en la pantalla final: cierra el día y va a Inicio (decisión 154).
+  async function cerrarDia() {
     setError("");
     setTrabajando(true);
     try {
       const estado = await llamar<{ finished_at: string | null }>(`/complete`);
-      if (estado) {
-        // Día cerrado: se queda en la pantalla de cierre, que ofrece ver las estadísticas o ir a Inicio.
-        setDia({ ...actual, finished_at: estado.finished_at });
+      // Navegación completa: con `router.push`, Next podría mostrar un Inicio guardado de antes,
+      // todavía con "Seguir entrenando", y dejaría esta pantalla oculta con su estado.
+      if (estado) window.location.assign("/");
+      else setTrabajando(false);
+    } catch {
+      setError("No se pudo conectar con el servidor");
+      setTrabajando(false);
+    }
+  }
+
+  // Pasa al primer ejercicio sin hacer después de `desde` (o al cierre del día).
+  function seguirDesde(d: DayDetail, desde: number) {
+    const siguiente = proximoEjercicio(d, desde);
+    setPos(siguiente === null ? null : { ej: siguiente, serie: serieInicial(d.exercises[siguiente]) });
+  }
+
+  // "Finalizar" de la entrada en calor (decisión 122): guarda los minutos y sigue.
+  async function finalizarCalor(minutos: number): Promise<boolean> {
+    setError("");
+    setTrabajando(true);
+    try {
+      const res = await apiFetch(`/weeks/${actual.week_id}/days/${actual.day_index}/warmup`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ minutes: minutos }),
+      });
+      if (!res.ok) {
+        setError(await readError(res));
+        return false;
       }
+      const { warmup_minutes }: { warmup_minutes: number | null } = await res.json();
+      const nuevo = { ...actual, warmup_minutes };
+      setDia(nuevo);
+      seguirDesde(nuevo, CALOR);
+      return true;
+    } catch {
+      setError("No se pudo conectar con el servidor");
+      return false;
+    } finally {
+      setTrabajando(false);
+    }
+  }
+
+  // Detener, retomar y reiniciar el día (decisión 121). Devuelven el estado del reloj.
+  type EstadoReloj = Pick<DayDetail, "finished_at" | "started_at" | "paused_at" | "paused_seconds">;
+  async function cambiarReloj(accion: "pause" | "resume" | "restart") {
+    setError("");
+    setTrabajando(true);
+    try {
+      const estado = await llamar<EstadoReloj>(`/${accion}`);
+      if (!estado) return;
+      if (accion !== "restart") {
+        setDia({ ...actual, ...estado });
+        return;
+      }
+      // Reiniciar dejó el día sin empezar: se sale a Entrenar, donde vuelve a estar "Empezar".
+      // Quedarse acá lo volvería a empezar (abrir el modo entrenar es "Empezar día").
+      try {
+        localStorage.removeItem(claveDePosicion(id, n));
+      } catch {}
+      borrarCronosDelDia(actual.week_id, actual.day_index);
+      // Navegación completa, no `router.push`: Next deja esta pantalla oculta con su estado (el
+      // cronómetro de la entrada en calor, el día con lo registrado) y al volver a entrar la
+      // reutilizaría, con el reloj todavía corriendo.
+      window.location.assign("/entrenar");
     } catch {
       setError("No se pudo conectar con el servidor");
     } finally {
       setTrabajando(false);
     }
   }
+  const pausado = Boolean(actual.paused_at);
 
   const total = actual.exercises.length;
   // En el cierre del día (sin ejercicio a la vista), "anterior" lleva al último ejercicio.
@@ -242,7 +353,6 @@ export default function EntrenarView({
   const primero = hayCalor ? CALOR : 0;
 
   function irA(i: number) {
-    setCorrigiendo(false);
     setPos(i === CALOR ? { ej: CALOR, serie: 0 } : { ej: i, serie: serieInicial(actual.exercises[i]) });
   }
 
@@ -259,7 +369,42 @@ export default function EntrenarView({
           {/* Un día recién completado de una semana activa queda en lectura, pero no hace falta decirlo. */}
           {!registra && !(actual.week_status === "active" && actual.finished_at !== null) && " · solo lectura"}
         </span>
-        {registra && actual.started_at && <ContadorSesion desde={actual.started_at} />}
+        {registra && actual.started_at && (
+          // El reloj del día con Detener o Retomar y Reiniciar al lado (decisión 121).
+          <span className="flex items-center gap-1.5">
+            {pausado && (
+              <span className="rounded-full bg-disco-amarillo px-2 py-0.5 text-xs font-semibold text-disco-tinta">En pausa</span>
+            )}
+            <ContadorSesion
+              desde={actual.started_at}
+              pausa={actual.paused_seconds ?? 0}
+              detenidoEn={actual.paused_at ?? null}
+              className={cn("font-heading text-lg font-bold tabular-nums", pausado ? "text-muted-foreground" : "text-foreground")}
+            />
+            <Button
+              size="icon"
+              variant={pausado ? "default" : "outline"}
+              className="rounded-full"
+              type="button"
+              disabled={trabajando}
+              onClick={() => cambiarReloj(pausado ? "resume" : "pause")}
+              aria-label={pausado ? "Retomar el día" : "Detener el día"}
+            >
+              {pausado ? <Play /> : <Pause />}
+            </Button>
+            <Button
+              size="icon"
+              variant="outline"
+              className="rounded-full"
+              type="button"
+              disabled={trabajando}
+              onClick={() => setConfirmarReinicio(true)}
+              aria-label="Reiniciar el día"
+            >
+              <RotateCcw />
+            </Button>
+          </span>
+        )}
         <Button size="icon-lg" variant="ghost" nativeButton={false} render={<Link href={volver} />} aria-label="Volver al día">
           <X />
         </Button>
@@ -284,7 +429,7 @@ export default function EntrenarView({
             aria-current={pos?.ej === CALOR ? "step" : undefined}
             className={cn(
               "h-2 flex-1 rounded-full outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-              pos?.ej === CALOR ? "bg-disco-tinta" : empezoElDia(actual) ? "bg-disco-verde" : "bg-border",
+              pos?.ej === CALOR ? "bg-disco-tinta" : calorHecha(actual) ? "bg-disco-verde" : "bg-border",
             )}
           />
         )}
@@ -317,12 +462,12 @@ export default function EntrenarView({
         <EntradaEnCalor
           dia={actual}
           registra={registra}
-          // Se da por hecha en cuanto hay algo registrado en el día (igual que la barra de arriba).
-          hecha={empezoElDia(actual)}
-          onEmpezar={() => {
-            const siguiente = proximoEjercicio(actual, CALOR);
-            setPos(siguiente === null ? null : { ej: siguiente, serie: serieInicial(actual.exercises[siguiente]) });
-          }}
+          pausado={pausado}
+          trabajando={trabajando}
+          onFinalizar={finalizarCalor}
+          // Saltar no la marca como hecha (decisión 122).
+          onSaltar={() => seguirDesde(actual, CALOR)}
+          onRetomar={() => cambiarReloj("resume")}
         />
       ) : pos ? (
         <Ejercicio
@@ -330,13 +475,9 @@ export default function EntrenarView({
           pos={pos}
           registra={registra}
           trabajando={trabajando}
-          corrigiendo={corrigiendo}
-          onIrASerie={(serie) => {
-            setCorrigiendo(false);
-            setPos({ ej: pos.ej, serie });
-          }}
-          onCorregir={() => setCorrigiendo(true)}
-          onTerminarCorreccion={() => setCorrigiendo(false)}
+          pausado={pausado}
+          onRetomar={() => cambiarReloj("resume")}
+          onIrASerie={(serie) => setPos({ ej: pos.ej, serie })}
           onSerieGuardada={(s) => setDia((d) => (d ? conSerie(d, s) : d))}
           onEjercicioCambiado={(e) => {
             const nuevo = conEjercicio(actual, e);
@@ -344,27 +485,117 @@ export default function EntrenarView({
             setPos({ ej: pos.ej, serie: serieInicial(nuevo.exercises[pos.ej]) });
           }}
           onAvanzar={avanzar}
+          // Saltar el cardio lo deja sin registrar (decisión 122).
+          onSaltar={() => seguirDesde(actual, pos.ej)}
         />
       ) : (
         <section className="rounded-2xl bg-card p-5">
           {actual.finished_at === null ? (
-            <>
-              <h1 className="mt-0 text-4xl">Terminaste los {total} ejercicios</h1>
-              <p className="text-muted-foreground">Cerrá el día para que cuente como hecho.</p>
-              <Button size="xl" className="w-full" type="button" onClick={completarDia} disabled={trabajando}>
-                Día completado
-              </Button>
-            </>
+            <FinDelDia dia={actual} trabajando={trabajando} onCerrar={cerrarDia} />
           ) : (
             <CierreDelDia />
           )}
         </section>
       )}
+      <Confirmar
+        abierto={confirmarReinicio}
+        titulo={`¿Reiniciar el Día ${actual.day_index}?`}
+        texto="El día vuelve a como estaba antes de empezarlo: se borran las series y los ejercicios que marcaste y el reloj vuelve a cero. No se puede deshacer."
+        accion="Reiniciar"
+        onConfirmar={() => {
+          setConfirmarReinicio(false);
+          void cambiarReloj("restart");
+        }}
+        onCancelar={() => setConfirmarReinicio(false)}
+      />
     </main>
   );
 }
 
-// Al cerrar el día (y al volver a un día ya completado) se va al Resumen del día, en Resúmenes: es
+// Al terminar el último paso (decisión 154, reemplaza a la 136 y junta sus dos pantallas): el
+// confeti, "Día N completado", los días de la semana en discos (este ya en verde) y tres números en
+// tarjetas con una franja de color: la duración de la sesión (con la entrada en calor), las series
+// registradas y los kilos movidos (o los minutos de cardio, si no hubo kilos). "Cerrar" es lo que
+// cierra el día; antes de tocarlo se puede volver con la flecha a corregir. Cerrar la semana desde
+// acá queda para después: al llegar a Inicio está "Cerrar semana".
+function FinDelDia({
+  dia,
+  trabajando,
+  onCerrar,
+}: {
+  dia: DayDetail;
+  trabajando: boolean;
+  onCerrar: () => void;
+}) {
+  // Se calculan una vez, al mostrarse.
+  const [minutos] = useState(() => minutosDeSesion(dia, Date.now()));
+  const [estados, setEstados] = useState<DayState[] | null>(null);
+
+  useEffect(() => {
+    apiFetch(`/weeks/${dia.week_id}`)
+      .then(async (res) => {
+        if (!res.ok) return;
+        const semana: WeekDetail = await res.json();
+        // Este día todavía no está cerrado en el servidor, pero en el festejo ya se ve hecho.
+        setEstados(semana.days.map((d) => (d.day_index === dia.day_index ? "completed" : d.state)));
+      })
+      .catch(() => {});
+  }, [dia.week_id, dia.day_index]);
+
+  const { series, kg, cardio } = numerosDelDia(dia);
+  const conCardio = kg === 0 && cardio > 0;
+  const sinHacer = dia.exercises.filter((e) => !estaHecho(e)).length;
+
+  return (
+    <div className="text-center">
+      <Festejo />
+      <h1 className="mt-0 mb-0.5 text-4xl">Día {dia.day_index} completado</h1>
+      <p className="m-0 text-muted-foreground">{tituloDia(dia.title)}</p>
+      <div className="mt-3 mb-4 flex h-4 justify-center">{estados && <DiscosSemana estados={estados} />}</div>
+      <div className="mb-3 grid grid-cols-3 gap-2">
+        <NumeroFinal valor={minutos ?? 0} unidad="min" etiqueta="duración" color="border-disco-rojo" />
+        <NumeroFinal valor={series} etiqueta="series" color="border-disco-verde" />
+        {conCardio ? (
+          <NumeroFinal valor={cardio} unidad="min" etiqueta="de cardio" color="border-disco-azul" />
+        ) : (
+          <NumeroFinal valor={kg} unidad="kg" etiqueta="movidos" color="border-disco-azul" />
+        )}
+      </div>
+      {sinHacer > 0 && (
+        <p className="mt-0 mb-3 text-sm text-muted-foreground">
+          {sinHacer === 1 ? "Quedó 1 ejercicio sin hacer" : `Quedaron ${sinHacer} ejercicios sin hacer`}
+        </p>
+      )}
+      <Button size="xl" className="w-full" type="button" onClick={onCerrar} disabled={trabajando}>
+        Cerrar
+      </Button>
+    </div>
+  );
+}
+
+function NumeroFinal({
+  valor,
+  unidad,
+  etiqueta,
+  color,
+}: {
+  valor: number;
+  unidad?: string;
+  etiqueta: string;
+  color: string;
+}) {
+  return (
+    <div className={cn("rounded-2xl border-t-[5px] bg-background px-1 pt-2.5 pb-2", color)}>
+      <div className="font-heading text-3xl leading-none font-bold tabular-nums">
+        {valor.toLocaleString("es-AR")}
+        {unidad && <small className="ml-0.5 text-base font-semibold text-muted-foreground">{unidad}</small>}
+      </div>
+      <div className="mt-1 text-[13px] text-muted-foreground">{etiqueta}</div>
+    </div>
+  );
+}
+
+// Al volver a un día ya completado se va al Resumen del día, en Resúmenes: es
 // la misma pantalla que se ve después desde Inicio.
 function CierreDelDia() {
   const router = useRouter();
@@ -389,38 +620,58 @@ function tiempoDeCalor(texto: string | null): { tiempo: string; resto: string } 
   };
 }
 
-// La entrada en calor en grande, como un ejercicio más pero sin series: el texto y un botón para
-// pasar al primer ejercicio sin hacer.
+// La entrada en calor en grande, como un ejercicio más pero sin series: el tiempo planificado y el
+// texto, con el cronómetro (decisión 122). Hecha, muestra los minutos que se midieron.
 function EntradaEnCalor({
   dia,
   registra,
-  hecha,
-  onEmpezar,
+  pausado,
+  trabajando,
+  onFinalizar,
+  onSaltar,
+  onRetomar,
 }: {
   dia: DayDetail;
   registra: boolean;
-  hecha: boolean;
-  onEmpezar: () => void;
+  pausado: boolean;
+  trabajando: boolean;
+  onFinalizar: (minutos: number) => Promise<boolean>;
+  onSaltar: () => void;
+  onRetomar: () => void;
 }) {
+  const hecha = calorHecha(dia);
   const siguiente = registra && !hecha ? proximoEjercicio(dia, CALOR) : null;
   const calor = tiempoDeCalor(dia.mobility_notes);
+  const planificado = calor?.tiempo ?? null;
+  const texto = calor ? calor.resto : dia.mobility_notes;
   return (
     <>
       <h1 className="my-0 text-4xl">Entrada en calor</h1>
-      <section className="mt-3 rounded-2xl bg-card p-5 text-center">
-        {calor ? (
-          <>
-            <p className="my-2 font-heading text-7xl leading-none font-bold">{calor.tiempo}</p>
-            <p className="m-0 text-muted-foreground">{calor.resto}</p>
-          </>
-        ) : (
-          <p className="m-0">{dia.mobility_notes}</p>
-        )}
-      </section>
-      {registra && !hecha && (
-        <Button size="xl" className="mt-4 w-full" type="button" onClick={onEmpezar}>
-          Listo, empezar
-        </Button>
+      {hecha ? (
+        <PasoHecho etiqueta="Hecha" minutos={dia.warmup_minutes ?? null} planificado={planificado} distinto={false} texto={texto} />
+      ) : registra ? (
+        <PasoConReloj
+          dia={dia}
+          paso="calor"
+          planificado={planificado}
+          texto={texto}
+          pausado={pausado}
+          trabajando={trabajando}
+          onFinalizar={onFinalizar}
+          onSaltar={onSaltar}
+          onRetomar={onRetomar}
+        />
+      ) : (
+        <section className="mt-3 rounded-2xl bg-card p-5 text-center">
+          {calor ? (
+            <>
+              <p className="my-2 font-heading text-7xl leading-none font-bold">{calor.tiempo}</p>
+              <p className="m-0 text-muted-foreground">{calor.resto}</p>
+            </>
+          ) : (
+            <p className="m-0">{dia.mobility_notes}</p>
+          )}
+        </section>
       )}
       {siguiente !== null && (
         <p className="mt-4 rounded-xl bg-card px-4 py-3 text-sm">
@@ -437,25 +688,25 @@ function Ejercicio({
   pos,
   registra,
   trabajando,
-  corrigiendo,
+  pausado,
+  onRetomar,
   onIrASerie,
-  onCorregir,
-  onTerminarCorreccion,
   onSerieGuardada,
   onEjercicioCambiado,
   onAvanzar,
+  onSaltar,
 }: {
   dia: DayDetail;
   pos: Posicion;
   registra: boolean;
   trabajando: boolean;
-  corrigiendo: boolean;
+  pausado: boolean;
+  onRetomar: () => void;
   onIrASerie: (serie: number) => void;
-  onCorregir: () => void;
-  onTerminarCorreccion: () => void;
   onSerieGuardada: (s: SetItem) => void;
   onEjercicioCambiado: (e: ExerciseItem) => void;
-  onAvanzar: () => void;
+  onAvanzar: (valores: SetItem | null) => Promise<boolean>;
+  onSaltar: () => void;
 }) {
   const ejercicio = dia.exercises[pos.ej];
   const hecho = estaHecho(ejercicio);
@@ -479,27 +730,43 @@ function Ejercicio({
         >
           {ejercicio.name}
         </h1>
-        <InfoEjercicio
-          nombre={ejercicio.name}
-          comoHacerlo={ejercicio.execution_notes}
-          porQue={ejercicio.reason}
-          className="mt-1.5"
-        />
+        <div className="mt-1.5 flex shrink-0 items-center gap-2">
+          {/* El descanso del ejercicio, a la vista antes de empezar (decisión 155). */}
+          {enCurso && ejercicio.rest_seconds !== null && <EtiquetaDescanso segundos={ejercicio.rest_seconds} />}
+          <InfoEjercicio nombre={ejercicio.name} comoHacerlo={ejercicio.execution_notes} porQue={ejercicio.reason} />
+        </div>
       </div>
 
-      {enCurso ? (
+      {enCurso && ejercicio.kind === "cardio" ? (
+        // El cardio con cronómetro (decisión 122): "Finalizar" guarda los minutos medidos como lo
+        // realizado de la serie.
+        <PasoConReloj
+          key={`${pos.ej}-${pos.serie}`}
+          dia={dia}
+          paso={`${pos.ej}-${pos.serie}`}
+          etiqueta="Cardio"
+          planificado={`${ejercicio.sets[pos.serie].duration_minutes} min`}
+          pausado={pausado}
+          trabajando={trabajando}
+          onFinalizar={(minutos) => onAvanzar({ ...ejercicio.sets[pos.serie], duration_minutes: minutos })}
+          onSaltar={onSaltar}
+          onRetomar={onRetomar}
+        />
+      ) : enCurso ? (
         <SerieEnGrande
           dia={dia}
           ejercicio={ejercicio}
           pos={pos}
+          key={pos.ej}
           trabajando={trabajando}
-          corrigiendo={corrigiendo}
+          pausado={pausado}
+          onRetomar={onRetomar}
           onIrASerie={onIrASerie}
-          onCorregir={onCorregir}
-          onTerminarCorreccion={onTerminarCorreccion}
           onSerieGuardada={onSerieGuardada}
           onAvanzar={onAvanzar}
         />
+      ) : ejercicio.kind === "cardio" && hecho ? (
+        <CardioHecho ejercicio={ejercicio} />
       ) : (
         // Hecho o en lectura: todas las series con lo que se registró.
         <section className="mt-3 rounded-2xl bg-card px-4 py-2">
@@ -535,15 +802,21 @@ function Ejercicio({
   );
 }
 
+// El cardio ya hecho: los minutos realizados en grande (en azul si no son los planificados).
+function CardioHecho({ ejercicio }: { ejercicio: ExerciseItem }) {
+  const plan = ejercicio.sets.reduce((t, s) => t + (s.duration_minutes ?? 0), 0);
+  const real = ejercicio.sets.reduce((t, s) => t + (s.real?.duration_minutes ?? s.duration_minutes ?? 0), 0);
+  return <PasoHecho etiqueta="Hecho" minutos={real} planificado={`${plan} min`} distinto={real !== plan} />;
+}
+
 function SerieEnGrande({
   dia,
   ejercicio,
   pos,
   trabajando,
-  corrigiendo,
+  pausado,
+  onRetomar,
   onIrASerie,
-  onCorregir,
-  onTerminarCorreccion,
   onSerieGuardada,
   onAvanzar,
 }: {
@@ -551,54 +824,53 @@ function SerieEnGrande({
   ejercicio: ExerciseItem;
   pos: Posicion;
   trabajando: boolean;
-  corrigiendo: boolean;
+  pausado: boolean;
+  onRetomar: () => void;
   onIrASerie: (serie: number) => void;
-  onCorregir: () => void;
-  onTerminarCorreccion: () => void;
   onSerieGuardada: (s: SetItem) => void;
-  onAvanzar: () => void;
+  onAvanzar: (valores: SetItem | null) => void;
 }) {
   const descanso = useDescanso();
+  // La tabla de series arranca plegada en cada ejercicio (decisión 120).
+  const [tablaAbierta, setTablaAbierta] = useState(false);
+  // Al abrir la tabla, la página baja hasta "Serie hecha": si no, en un celular queda detrás del
+  // botón redondo de la barra y hay que saber que se puede deslizar.
+  const acciones = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!tablaAbierta) return;
+    const quieto = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    acciones.current?.scrollIntoView({ block: "end", behavior: quieto ? "auto" : "smooth" });
+  }, [tablaAbierta]);
+  // Lo cambiado en la tabla para las series sin hacer: se guarda recién con "Serie hecha".
+  const [borrador, setBorrador] = useState<Record<number, SetItem>>({});
   // El descanso es de este ejercicio: se guarda con qué ejercicio lo arrancó y adónde volver.
   const clave = `${dia.week_id}-${dia.day_index}-${pos.ej}`;
   const href = `/semanas/${dia.week_id}/dia/${dia.day_index}/entrenar?ejercicio=${pos.ej + 1}`;
   const serie = ejercicio.sets[pos.serie];
   const real = serie.real ?? null;
-  const mostrada = real ? realAsSet(real) : serie;
+  const mostrada = real ? realAsSet(real) : (borrador[pos.serie] ?? serie);
+  const cambiada = distintoDelPlan(serie, mostrada);
   const todas = ejercicio.sets.every((s) => s.real);
   const boton = !real ? "Serie hecha" : todas ? "Terminar ejercicio" : "Siguiente serie";
 
-  // Mientras corre el descanso de este ejercicio, el círculo ocupa el lugar de la serie (decisión 48).
-  if (descanso.corriendo?.clave === clave) {
-    return <RelojCircular subtitulo={`Sigue la serie ${pos.serie + 1} de ${ejercicio.sets.length}`} />;
-  }
+  // Lo que viene después del descanso: la serie que toca o, si el ejercicio no empezó (el descanso
+  // viene del ejercicio anterior), el ejercicio entero.
+  const empezado = ejercicio.sets.some((s) => s.real);
+  const sigue = empezado
+    ? `Serie ${pos.serie + 1} · ${setText(ejercicio.kind, mostrada)}`
+    : `${ejercicio.name} · ${summarize(ejercicio)}`;
+
+  // Mientras corre el descanso de este ejercicio, el disco ocupa el lugar de la serie (decisiones 48
+  // y 155); al terminar, el disco verde con "¡Listo!" hasta tocar el botón.
+  if (descanso.corriendo?.clave === clave) return <RelojCircular sigue={sigue} />;
+  if (descanso.terminado === clave) return <ListoDescanso sigue={sigue} onSeguir={descanso.olvidarAviso} />;
 
   return (
     <>
-      {descanso.terminado === clave && (
-        <p role="status" className="mt-3 mb-0 rounded-xl bg-disco-amarillo px-4 py-2 text-center font-medium text-disco-tinta">
-          Listo, siguiente serie
-        </p>
-      )}
-      <section className="relative mt-3 rounded-2xl bg-card p-5 text-center">
-        {/* El lápiz va en la esquina de la serie, lejos del botón grande (decisión 47). */}
-        {!corrigiendo && (
-          <Button
-            size="icon-lg"
-            variant="outline"
-            className="absolute top-3 right-3"
-            type="button"
-            onClick={onCorregir}
-            disabled={trabajando}
-            aria-label={`Corregir la serie ${pos.serie + 1}`}
-          >
-            <Pencil />
-          </Button>
-        )}
-        <Medida kind={ejercicio.kind} serie={mostrada} />
-        {real && differsFromPlan(serie, real) && (
-          <p className="m-0 text-sm text-muted-foreground">tocaba {setText(ejercicio.kind, serie)}</p>
-        )}
+      {/* Con el día detenido la serie se ve apagada y no se registra hasta retomar (decisión 121). */}
+      <section className={cn("mt-3 rounded-2xl bg-card p-5 text-center", pausado && "opacity-55")} inert={pausado}>
+        <Medida kind={ejercicio.kind} serie={mostrada} cambiada={cambiada} />
+        {cambiada && <p className="m-0 text-sm text-muted-foreground">tocaba {setText(ejercicio.kind, serie)}</p>}
         {/* En el cardio (una sola vuelta, en minutos) los discos de serie no aportan nada. */}
         {ejercicio.kind !== "cardio" && (
         <div className="mt-4 flex flex-wrap justify-center gap-2">
@@ -622,47 +894,68 @@ function SerieEnGrande({
           ))}
         </div>
         )}
+        {/* Los números de todas las series, plegados debajo de los discos (decisión 120): reemplaza
+            al lápiz. */}
+        <div className="mt-4 border-t border-border pt-2 text-left">
+          <button
+            type="button"
+            onClick={() => setTablaAbierta((a) => !a)}
+            aria-expanded={tablaAbierta}
+            className="flex w-full items-center justify-between rounded-lg py-1.5 font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <span>{ejercicio.kind === "strength" ? "Series · kilos y reps" : "Series"}</span>
+            {tablaAbierta ? <ChevronUp className="size-5" /> : <ChevronDown className="size-5" />}
+          </button>
+          {tablaAbierta && (
+            <TablaSeries
+              kind={ejercicio.kind}
+              sets={ejercicio.sets}
+              actual={pos.serie}
+              borrador={borrador}
+              onBorrador={(i, valores) => setBorrador((b) => ({ ...b, [i]: valores }))}
+              weekId={dia.week_id}
+              dayIndex={dia.day_index}
+              onGuardada={onSerieGuardada}
+              disabled={trabajando}
+            />
+          )}
+        </div>
       </section>
 
-      {corrigiendo ? (
-        <ul className="mt-4 list-none rounded-2xl bg-card p-3">
-          <SetRow
-            key={`${pos.ej}-${pos.serie}`}
-            kind={ejercicio.kind}
-            index={pos.serie}
-            set={serie}
-            edit={{ weekId: dia.week_id, dayIndex: dia.day_index, onSaved: onSerieGuardada }}
-            editarAlAbrir
-            onTerminar={onTerminarCorreccion}
-          />
-        </ul>
+      {pausado ? (
+        <Button size="xl" className="mt-4 w-full" type="button" onClick={onRetomar} disabled={trabajando}>
+          <Play /> Retomar
+        </Button>
       ) : (
-        <div className="mt-4 flex gap-2">
-          {/* El reloj lo arranca el usuario, nunca solo; sin descanso propuesto no aparece. */}
-          {ejercicio.rest_seconds !== null && (
-            <BotonDescanso segundos={ejercicio.rest_seconds} clave={clave} href={href} nombre={ejercicio.name} />
-          )}
-          <Button
-            size="xl"
-            className="flex-1"
-            type="button"
-            onClick={() => {
-              descanso.olvidarAviso();
-              onAvanzar();
-            }}
-            disabled={trabajando}
-          >
-            {trabajando ? "Guardando..." : boton}
-          </Button>
-        </div>
+      // El margen de abajo deja a la vista la barra y el botón redondo que sobresale (unos 40 px).
+      <div ref={acciones} className="mt-4 flex scroll-mb-[calc(var(--alto-barra)+2.5rem)] gap-2">
+        {/* El descanso arranca solo con "Serie hecha"; este botón chico lo arranca a mano (si se
+            saltó por error). Sin descanso propuesto no aparece. */}
+        {ejercicio.rest_seconds !== null && (
+          <BotonDescanso segundos={ejercicio.rest_seconds} clave={clave} href={href} nombre={ejercicio.name} />
+        )}
+        <Button
+          size="xl"
+          className="flex-1"
+          type="button"
+          onClick={() => {
+            descanso.olvidarAviso();
+            // Si la serie sin hacer se cambió en la tabla, se guarda con esos números.
+            onAvanzar(!real && cambiada ? mostrada : null);
+          }}
+          disabled={trabajando}
+        >
+          {trabajando ? "Guardando..." : boton}
+        </Button>
+      </div>
       )}
     </>
   );
 }
 
 // La serie en grande: repeticiones y kilos (en azul, el color de la carga), segundos o minutos.
-function Medida({ kind, serie }: { kind: ExerciseItem["kind"]; serie: SetItem }) {
-  const grande = "m-0 font-heading font-bold leading-none";
+function Medida({ kind, serie, cambiada = false }: { kind: ExerciseItem["kind"]; serie: SetItem; cambiada?: boolean }) {
+  const grande = cn("m-0 font-heading font-bold leading-none", cambiada && "text-disco-azul");
   if (kind === "cardio") return <p className={cn(grande, "my-2 text-7xl")}>{serie.duration_minutes} min</p>;
   if (kind === "isometric") return <p className={cn(grande, "my-2 text-7xl")}>{serie.duration_seconds} s</p>;
   return (

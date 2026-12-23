@@ -1,6 +1,6 @@
 import { apiFetch, type Proposal, type SessionUser } from "@/lib/api";
 
-// La rutina que arma la persona (decisión 113). Mientras la arma vive en un borrador de este
+// La rutina que arma la persona (decisión 160). Mientras la arma vive en un borrador de este
 // aparato, uno por usuario; al revisarla se guarda en el servidor como una propuesta.
 
 export type EjercicioCatalogo = {
@@ -51,7 +51,7 @@ export const MEDIDA = {
   cardio: { etiqueta: "Minutos", max: 180, paso: 5 },
 } as const;
 
-// Con qué números arranca un ejercicio recién elegido: tabla aprobada por el usuario (decisión 113),
+// Con qué números arranca un ejercicio recién elegido: tabla aprobada por el usuario (decisión 160),
 // dentro de los rangos de R4, R8 y R25. La persona los cambia como quiera.
 const INICIAL: Record<string, { series: number; reps: number; descansoCompuesto: number }> = {
   masa: { series: 3, reps: 10, descansoCompuesto: 120 },

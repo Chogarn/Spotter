@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.ai.routine import RoutineProposal
 from app.enums import Goal, Level, LoadFeel, PainLevel, RoutineSplit
+from app.legal import MIN_AGE
 from app.models import age_on
 
 
@@ -110,6 +111,9 @@ class ProfileIn(BaseModel):
     limitations: str | None = Field(default=None, max_length=1000)
     # Sin el tilde del aviso legal no se guarda nada.
     accept_legal_notice: Literal[True]
+    # El consentimiento de salud: obligatorio para crear el perfil. Al editar, `False` no lo retira
+    # (para eso está `DELETE /profile/consent/health`).
+    accept_health_consent: bool = False
 
     @model_validator(mode="after")
     def age_from_birth_date(self):
@@ -118,8 +122,8 @@ class ProfileIn(BaseModel):
                 raise ValueError("Falta la fecha de nacimiento")
             return self
         age = age_on(self.birth_date, date.today())
-        if age < 14:
-            raise ValueError("Tenés que tener al menos 14 años")
+        if age < MIN_AGE:
+            raise ValueError(f"Para usar Spotter tenés que tener {MIN_AGE} años o más")
         if age > 100:
             raise ValueError("La fecha de nacimiento no es válida")
         self.age = age
@@ -136,7 +140,19 @@ class ProfileOut(BaseModel):
     height_cm: int
     sex: str | None
     limitations: str | None
+    # Aceptó la versión vigente del aviso (si no, la app muestra la pantalla para aceptar).
     legal_notice_accepted: bool
+    legal_notice_accepted_at: datetime | None = None
+    legal_notice_version: str | None = None
+    health_consent: bool = False
+    health_consent_at: datetime | None = None
+
+
+class ConsentIn(BaseModel):
+    """Aceptar el aviso vigente y, si se marca, dar el consentimiento de salud."""
+
+    accept_legal_notice: Literal[True]
+    accept_health_consent: bool = False
 
 
 class GenerateIn(BaseModel):
@@ -146,8 +162,8 @@ class GenerateIn(BaseModel):
     goal: Goal | None = None
     level: Level | None = None
     # Cuántos días por semana entrena (decisión 52): obligatorio, también al continuar.
-    # Que entre en lo que permite el nivel (2 o 3 para principiantes) lo comprueba el endpoint.
-    days: int = Field(ge=2, le=6)
+    # Decisión 126: de 3 a 6 para todos los niveles (lo comprueba el endpoint, con su mensaje).
+    days: int = Field(ge=1, le=7)
     # Estructura semanal elegida de las que son compatibles con los días y el nivel.
     split: RoutineSplit | None = None
     # Campo histórico de decisiones 82/88/89. Desde decisión 90 se acepta por compatibilidad,
@@ -166,7 +182,7 @@ class GenerateIn(BaseModel):
 
 
 class ManualExerciseIn(BaseModel):
-    """Un ejercicio elegido del catálogo, con todas sus series iguales (decisión 113)."""
+    """Un ejercicio elegido del catálogo, con todas sus series iguales (decisión 160)."""
 
     catalog_id: str = Field(min_length=1, max_length=100)
     sets: int = Field(ge=1, le=10)
@@ -185,7 +201,7 @@ class ManualRoutineIn(BaseModel):
 
     goal: Goal
     level: Level
-    days: list[ManualDayIn] = Field(min_length=2, max_length=6)
+    days: list[ManualDayIn] = Field(min_length=3, max_length=6)
 
 
 class CatalogExerciseOut(BaseModel):
@@ -269,7 +285,7 @@ class ProposalOut(BaseModel):
     # Duración estimada de cada día en minutos (R34), en el mismo orden que `routine.days`.
     day_minutes: list[int]
     warnings: list[WarningOut]
-    # La armó la persona (decisión 113), no la IA.
+    # La armó la persona (decisión 160), no la IA.
     manual: bool = False
     # Con qué se armó: hace falta para seguir editándola.
     goal: Goal
@@ -293,6 +309,8 @@ class WeekOut(BaseModel):
     # El día que se empezó ("Empezar día") y todavía no se completó, si hay uno: la barra de abajo
     # lleva directo a su modo entrenar (decisión 84).
     in_progress_day: int | None = None
+    # Ese día está detenido (decisión 121): la barra no vuelve ahí y la píldora dice "En pausa".
+    in_progress_paused: bool = False
 
 
 class RoutineSummaryOut(BaseModel):
@@ -311,6 +329,9 @@ class RoutineSummaryOut(BaseModel):
     # Estado de cada día de la semana más nueva ("completed", "partial" o "pending"), en orden;
     # la lista "Tus rutinas" lo muestra como discos. Vacía si la rutina no tiene semanas.
     last_week_day_states: list[str] = []
+    # Se puede eliminar solo si no tiene nada registrado ni una propuesta sin resolver (decisión 149).
+    # Lo calcula el servidor: la pantalla solo muestra o esconde el botón.
+    deletable: bool = False
 
 
 class RoutineRenameIn(BaseModel):
@@ -338,6 +359,8 @@ class WeekDayItemOut(BaseModel):
     minutes: int  # duración estimada (R34)
     # "pending" (nada registrado), "partial" (algo registrado) o "completed" (Día completado).
     state: str
+    # Cuándo se tocó "Día completado" (vacío si no): Inicio festeja el día completado hoy.
+    finished_at: datetime | None = None
 
 
 class RoutineDetailOut(BaseModel):
@@ -521,6 +544,12 @@ class WeekDetailOut(BaseModel):
     week_start: date
     closing_note: str | None = None
     split_type: RoutineSplit | None = None
+    # Se puede eliminar solo si es la última semana de la rutina, no es la única y no tiene
+    # registros ni una propuesta sin resolver (decisión 150). Lo calcula el servidor.
+    deletable: bool = False
+    # Se puede reabrir ahora mismo (decisiones 66 y 151): cerrada, la última de la rutina más
+    # reciente, sin otra semana en curso ni propuesta sin revisar. Lo calcula el servidor.
+    reopenable: bool = False
     days: list[WeekDayItemOut]
 
 
@@ -582,12 +611,29 @@ class DayDetailOut(BaseModel):
     finished_at: datetime | None
     # Cuándo se tocó "Empezar día" (decisión 82): el contador del modo entrenar cuenta desde acá.
     started_at: datetime | None
+    # Pausa (decisión 121): cuándo se detuvo (vacío si no) y los segundos detenidos en total.
+    paused_at: datetime | None = None
+    paused_seconds: int = 0
+    # Entrada en calor (decisión 122): los minutos medidos al finalizarla; vacío si no se hizo.
+    warmup_minutes: int | None = None
     exercises: list[DayExerciseOut]
+
+
+class WarmupIn(BaseModel):
+    """Los minutos que midió el cronómetro de la entrada en calor (decisión 122)."""
+
+    minutes: int = Field(ge=1, le=180)
+
+
+class WarmupOut(BaseModel):
+    warmup_minutes: int | None
 
 
 class DayStatusOut(BaseModel):
     finished_at: datetime | None
     started_at: datetime | None = None
+    paused_at: datetime | None = None
+    paused_seconds: int = 0
 
 
 class CalendarSessionOut(BaseModel):

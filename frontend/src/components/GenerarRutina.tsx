@@ -1,14 +1,21 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { readError, type Routine, apiFetch } from "@/lib/api";
 import { GrupoOpciones, OpcionAsistente, PasoAsistente, RuedaNumero } from "@/components/Asistente";
 import { Button } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ErrorMessage";
+import { ErrorGeneracion, MOTIVOS, type MotivoFallo } from "@/components/ErrorGeneracion";
 import { FraseDeCarga } from "@/components/FraseDeCarga";
-import { borrarBorrador, guardarBorrador, leerBorrador, pedirUsuario, type RutinaArmada } from "@/lib/armar";
+import {
+  borrarBorrador as borrarRutinaArmada,
+  guardarBorrador as guardarRutinaArmada,
+  leerBorrador as leerRutinaArmada,
+  pedirUsuario,
+  type RutinaArmada,
+} from "@/lib/armar";
 import { goalText } from "@/lib/format";
 import { IconoNivel } from "@/components/IconoNivel";
 import { IconoObjetivo } from "@/components/IconoObjetivo";
@@ -30,19 +37,21 @@ const NIVELES = [
   ["intermedio", "intermedio"],
   ["avanzado", "avanzado"],
 ];
-// Los días por semana que se pueden elegir (decisión 52): R12 para principiantes (2 o 3) y R11
-// para el resto (2 a 6). El backend vuelve a comprobarlo.
-function diasPermitidos(nivel: string): number[] {
-  return nivel === "principiante" ? [2, 3] : [2, 3, 4, 5, 6];
+// Los días por semana que se pueden elegir (decisión 52): desde la decisión 126, de 3 a 6 para
+// todos los niveles. El backend vuelve a comprobarlo.
+const DIAS_PERMITIDOS = [3, 4, 5, 6];
+// Una rutina vieja puede tener 2 días guardados: al continuarla no vienen marcados.
+function diasGuardados(dias: number | null | undefined): number | null {
+  return dias != null && DIAS_PERMITIDOS.includes(dias) ? dias : null;
 }
 
 function splitsPermitidos(nivel: string, objetivo: string, dias: number | null): Split[] {
   if (dias === null) return [];
-  if (nivel === "principiante") return dias === 2 || dias === 3 ? ["full_body"] : [];
+  if (dias < 3 || dias > 6) return [];
+  if (nivel === "principiante") return ["full_body"];
   const opciones: Split[] = ["full_body"];
   // Con tres días, torso/pierna deja un grupo grande en una sola sesión (decisión 90).
-  // Con dos días de masa, el mínimo de R3 no cabe en el máximo de 9 series por grupo y día.
-  if ([2, 4, 5, 6].includes(dias) && !(dias === 2 && objetivo === "masa")) opciones.push("upper_lower");
+  if ([4, 5, 6].includes(dias)) opciones.push("upper_lower");
   // PPL clásico solo en dos vueltas; PPL de tres días contradice la frecuencia de la decisión 90.
   if (dias === 6) opciones.push("ppl");
   return opciones;
@@ -60,11 +69,29 @@ const SPLIT_ETIQUETAS: Record<Split, { titulo: string; detalle: string }> = {
   ppl: { titulo: "Empuje, tirón y piernas", detalle: "Empuje: pecho y hombros · tirón: espalda · piernas. Con 6 días, hacés dos vueltas." },
 };
 
+// Para qué sirve cada paso (idea tomada de otra app, aprobada por el usuario el 2026-11-27).
+// El paso del tiempo está oculto (PEDIR_TIEMPO) y conserva su propia ayuda.
+const PARA_QUE: Partial<Record<Paso, string>> = {
+  eleccion:
+    "Si continuás, la IA mira tu última semana (lo que hiciste contra lo que tocaba) y ajusta pesos y series. Si empezás una nueva, elegís si la arma ella o vos.",
+  camino: "Después de la primera semana, la IA te propone las siguientes según lo que hiciste.",
+  objetivo: "Define cuánta fuerza y cuánto cardio lleva tu rutina, y con cuántas series y repeticiones.",
+  nivel: "Define qué ejercicios puede elegir la IA: nunca uno de un nivel más alto que el tuyo.",
+  dias: "La IA arma exactamente esos días y reparte las series para que cada grupo grande se entrene al menos dos veces por semana.",
+  split: "Es cómo se reparten los músculos entre los días.",
+};
+
+// Lo mismo, cuando la rutina la arma la persona (decisión 160).
+const PARA_QUE_PROPIA: Partial<Record<Paso, string>> = {
+  objetivo: "Define con qué series, repeticiones y descanso arranca cada ejercicio (los podés cambiar) y qué te avisamos.",
+  nivel: "Define qué ejercicios te mostramos: nunca uno de un nivel más alto que el tuyo.",
+  dias: "Después elegís los ejercicios de cada día.",
+};
+
 function ayudaCompatibilidad(nivel: string, objetivo: string, dias: number | null): string {
   if (dias === null) return "Al elegir los días te mostramos las estructuras que se pueden usar.";
-  if (nivel === "principiante") return "Para nivel principiante, Spotter ofrece Cuerpo completo con 2 o 3 días.";
+  if (nivel === "principiante") return "Para nivel principiante, Spotter ofrece Cuerpo completo.";
   if (dias === 3) return "Con 3 días, solo aparece Cuerpo completo: así cada grupo grande puede repetirse durante la semana.";
-  if (dias === 2 && objetivo === "masa") return "Con 2 días y objetivo masa, solo aparece Cuerpo completo: Torso/Piernas dejaría demasiado volumen de un grupo para un solo día.";
   if (dias === 6) return "Con 6 días podés elegir Cuerpo completo, Torso/Piernas o dos vueltas de Empuje/Tirón/Piernas.";
   return `Con ${dias} días podés elegir Cuerpo completo o Torso/Piernas. PPL requiere 6 días para completar dos vueltas.`;
 }
@@ -94,6 +121,54 @@ const OBJETIVOS = [
   ["mantenerme_activo", "mantenerme activo"],
 ];
 
+// Si la generación falla, lo elegido se guarda en el navegador (por usuario) y la próxima vez el
+// asistente se abre en el último paso con todo marcado. Se borra al generar bien o al cancelar.
+const CLAVE_BORRADOR = "spotter:generar-borrador";
+const VIDA_BORRADOR_MS = 2 * 24 * 60 * 60 * 1000;
+type Borrador = {
+  usuario: number;
+  eleccion: string;
+  objetivo: string;
+  nivel: string;
+  dias: number;
+  split: Split;
+  guardado: number;
+};
+
+async function usuarioActual(): Promise<number | null> {
+  try {
+    const res = await apiFetch(`/auth/me`);
+    return res.ok ? (await res.json()).id : null;
+  } catch {
+    return null;
+  }
+}
+
+function borrarBorrador() {
+  try {
+    window.localStorage.removeItem(CLAVE_BORRADOR);
+  } catch {
+    /* sin acceso al almacenamiento: no hay borrador */
+  }
+}
+
+async function leerBorrador(): Promise<Borrador | null> {
+  let b: Borrador;
+  try {
+    const crudo = window.localStorage.getItem(CLAVE_BORRADOR);
+    if (!crudo) return null;
+    b = JSON.parse(crudo);
+  } catch {
+    return null;
+  }
+  if (!b || Date.now() - b.guardado > VIDA_BORRADOR_MS) {
+    borrarBorrador();
+    return null;
+  }
+  // Otro usuario en el mismo aparato no ve las elecciones del anterior.
+  return (await usuarioActual()) === b.usuario ? b : null;
+}
+
 // Botón que, antes de llamar a la IA, pregunta qué hacer (continuar una rutina o empezar una
 // nueva con su nivel y objetivo), con Cancelar. `onConflict` avisa a la pantalla si el servidor
 // dice que ya hay una semana activa. Con `soloNueva` (desde Rutinas) va directo a una rutina nueva:
@@ -120,7 +195,7 @@ export function GenerarRutina({
   // Rutinas que se pueden continuar (null = cargando). `eleccion`: id de una rutina o "nueva".
   const [rutinas, setRutinas] = useState<Routine[] | null>(null);
   const [eleccion, setEleccion] = useState("");
-  // Quién arma una rutina nueva (decisión 113): la IA, la persona, o seguir lo que dejó a medias.
+  // Quién arma una rutina nueva (decisión 160): la IA, la persona, o seguir lo que dejó a medias.
   const [camino, setCamino] = useState<"" | "ia" | "propia" | "borrador">("");
   const [borrador, setBorrador] = useState<RutinaArmada | null>(null);
   const [nivel, setNivel] = useState("");
@@ -132,17 +207,23 @@ export function GenerarRutina({
   const [minutos, setMinutos] = useState(MINUTOS_HABITUAL);
   const [paso, setPaso] = useState<Paso>("eleccion");
   const [error, setError] = useState("");
-  // `pidiendo`: esperando a la IA. `navegando`: abriendo la propuesta; se apaga solo cuando la
-  // nueva página está lista (así esta pantalla no queda "generando" al volver a ella).
+  // Una generación que falló por la IA, un tope, las reglas o la conexión: tapa el asistente con una
+  // pantalla que explica qué pasó (`ErrorGeneracion`). Los demás errores siguen en el asistente.
+  const [fallo, setFallo] = useState<{ motivo: MotivoFallo; detalle?: string; resetAt?: string } | null>(null);
+  // `pidiendo`: esperando a la IA, y después abriendo la propuesta (la pantalla de carga sigue
+  // hasta que el navegador cambia de página).
   const [pidiendo, setPidiendo] = useState(false);
-  const [navegando, startTransition] = useTransition();
-  const generando = pidiendo || navegando;
+  const generando = pidiendo;
+  // Ya se va a la propuesta: el aviso de "salir de la página" no tiene que saltar.
+  const saliendo = useRef(false);
 
   // Mientras la IA trabaja, el navegador avisa antes de recargar o cerrar la pestaña: se perdería
   // la espera (y la generación ya gastó cuota de la IA).
   useEffect(() => {
     if (!generando) return;
-    const avisar = (e: BeforeUnloadEvent) => e.preventDefault();
+    const avisar = (e: BeforeUnloadEvent) => {
+      if (!saliendo.current) e.preventDefault();
+    };
     window.addEventListener("beforeunload", avisar);
     return () => window.removeEventListener("beforeunload", avisar);
   }, [generando]);
@@ -186,9 +267,9 @@ export function GenerarRutina({
   function elegir(valor: string) {
     setEleccion(valor);
     const rutina = rutinas?.find((r) => String(r.id) === valor);
-    setDias(rutina?.days_per_week ?? null);
+    setDias(diasGuardados(rutina?.days_per_week));
     setMinutos(minutosValidos(rutina?.session_minutes ?? MINUTOS_HABITUAL, rutina?.level ?? ""));
-    setSplit(rutina?.split_type ?? splitPredeterminado(rutina?.days_per_week ?? null, rutina?.level ?? "", rutina?.goal ?? ""));
+    setSplit(rutina?.split_type ?? splitPredeterminado(diasGuardados(rutina?.days_per_week), rutina?.level ?? "", rutina?.goal ?? ""));
   }
 
   function cambiarNivel(valor: string) {
@@ -196,7 +277,7 @@ export function GenerarRutina({
     // Lo mismo con el tiempo: un principiante no pasa de 60.
     setMinutos(minutosValidos(minutos, valor));
     // Si los días elegidos no entran en el nivel nuevo (por ejemplo 4 para un principiante), se borran.
-    if (dias !== null && !diasPermitidos(valor).includes(dias)) setDias(null);
+    if (dias !== null && !DIAS_PERMITIDOS.includes(dias)) setDias(null);
     else setSplit(splitPredeterminado(dias, valor, objetivoActual));
   }
 
@@ -208,8 +289,41 @@ export function GenerarRutina({
       : splitPredeterminado(valor, nivelActual, objetivoActual));
   }
 
+  // Vuelve a marcar lo elegido antes de una generación fallida, si todavía vale en este asistente.
+  async function restaurar(lista: Routine[]) {
+    const b = await leerBorrador();
+    if (!b) return;
+    const rutina = lista.find((r) => String(r.id) === b.eleccion);
+    const vale = b.eleccion === "nueva"
+      ? continuar === undefined && Boolean(b.objetivo && b.nivel)
+      : !soloNueva && rutina !== undefined && (continuar === undefined || String(continuar) === b.eleccion);
+    if (!vale) return;
+    const nivelB = b.eleccion === "nueva" ? b.nivel : rutina!.level;
+    const objetivoB = b.eleccion === "nueva" ? b.objetivo : rutina!.goal;
+    if (!DIAS_PERMITIDOS.includes(b.dias) || !splitsPermitidos(nivelB, objetivoB, b.dias).includes(b.split)) return;
+    setEleccion(b.eleccion);
+    if (b.eleccion === "nueva") setCamino("ia"); // este borrador es de una generación con la IA
+    setObjetivo(b.eleccion === "nueva" ? b.objetivo : "");
+    setNivel(b.eleccion === "nueva" ? b.nivel : "");
+    setDias(b.dias);
+    setSplit(b.split);
+    setPaso("split");
+  }
+
+  async function guardarBorrador() {
+    const usuario = await usuarioActual();
+    if (usuario === null || dias === null || split === "") return;
+    const b: Borrador = { usuario, eleccion, objetivo, nivel, dias, split, guardado: Date.now() };
+    try {
+      window.localStorage.setItem(CLAVE_BORRADOR, JSON.stringify(b));
+    } catch {
+      /* sin acceso al almacenamiento: el asistente sigue andando sin borrador */
+    }
+  }
+
   async function abrir() {
     setError("");
+    setFallo(null);
     setPreguntando(true);
     setPaso("eleccion");
     setEleccion("");
@@ -217,7 +331,7 @@ export function GenerarRutina({
     setBorrador(null);
     // Si dejó una rutina a medio armar en este aparato, se le ofrece seguirla.
     pedirUsuario()
-      .then((id) => setBorrador(leerBorrador(id)))
+      .then((id) => setBorrador(leerRutinaArmada(id)))
       .catch(() => {});
     setObjetivo("");
     setNivel("");
@@ -226,8 +340,9 @@ export function GenerarRutina({
     setMinutos(MINUTOS_HABITUAL);
     setRutinas(null);
     if (soloNueva) {
-      setRutinas([]);
       setEleccion("nueva");
+      await restaurar([]);
+      setRutinas([]); // recién ahora se dibuja el asistente: no se ve el primer paso antes de saltar
       return;
     }
     try {
@@ -236,17 +351,18 @@ export function GenerarRutina({
       // Solo se continúa la rutina más reciente (la lista viene de la más nueva a la más vieja): las
       // anteriores terminaron y el servidor las rechaza.
       const lista: Routine[] = (await res.json()).filter((r: Routine) => r.week_count > 0).slice(0, 1);
-      setRutinas(lista);
       if (continuar !== undefined) {
         const rutina = lista.find((r) => r.id === continuar);
         if (!rutina) throw new Error("No se encontró la rutina para continuar");
         setEleccion(String(rutina.id));
-        setDias(rutina.days_per_week ?? null);
+        setDias(diasGuardados(rutina.days_per_week));
         setMinutos(minutosValidos(rutina.session_minutes ?? MINUTOS_HABITUAL, rutina.level));
-        setSplit(rutina.split_type ?? splitPredeterminado(rutina.days_per_week ?? null, rutina.level, rutina.goal));
+        setSplit(rutina.split_type ?? splitPredeterminado(diasGuardados(rutina.days_per_week), rutina.level, rutina.goal));
       } else if (lista.length === 0) {
         setEleccion("nueva"); // sin rutinas no hay nada que continuar
       }
+      await restaurar(lista);
+      setRutinas(lista);
     } catch (e) {
       setPreguntando(false);
       setError(e instanceof Error ? e.message : "No se pudo conectar con el servidor");
@@ -255,6 +371,7 @@ export function GenerarRutina({
 
   async function generar() {
     setError("");
+    setFallo(null);
     setPidiendo(true);
     try {
       const res = await apiFetch(`/proposals/generate`, {
@@ -268,14 +385,31 @@ export function GenerarRutina({
       });
       if (res.ok) {
         const propuesta = await res.json();
-        startTransition(() => router.push(`/rutina/propuesta/${propuesta.id}`));
-        setPidiendo(false);
+        borrarBorrador();
+        // Navegación completa, no `router.push`: en producción el router de Next se quedaba sin
+        // abrir la propuesta y la pantalla de carga no se iba hasta recargar (como pasó con el
+        // login, ver CLAUDE.md, trampas de Vercel). La pantalla de carga queda hasta que cambia la página.
+        saliendo.current = true;
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
+        window.location.assign(`/rutina/propuesta/${propuesta.id}`);
         return;
       }
-      setError(await readError(res));
-      if (res.status === 409) onConflict?.();
+      const motivo = res.headers.get("X-Error-Code") as MotivoFallo | null;
+      if (motivo && MOTIVOS.includes(motivo)) {
+        // El mensaje técnico (los motivos de las reglas) queda plegado en "Ver detalle".
+        setFallo({
+          motivo,
+          detalle: motivo === "reglas" ? await readError(res) : undefined,
+          resetAt: res.headers.get("X-Reset-At") ?? undefined,
+        });
+        void guardarBorrador();
+      } else {
+        setError(await readError(res));
+        if (res.status === 409) onConflict?.();
+      }
     } catch {
-      setError("No se pudo conectar con el servidor");
+      setFallo({ motivo: "sin_conexion" });
+      void guardarBorrador();
     }
     setPidiendo(false);
   }
@@ -286,12 +420,14 @@ export function GenerarRutina({
     try {
       if (camino === "propia" && dias !== null) {
         const usuario = await pedirUsuario();
-        borrarBorrador(usuario);
-        guardarBorrador(usuario, { goal: objetivo, level: nivel, dias: Array.from({ length: dias }, () => []) });
+        borrarRutinaArmada(usuario);
+        guardarRutinaArmada(usuario, { goal: objetivo, level: nivel, dias: Array.from({ length: dias }, () => []) });
       }
       // Se cierra el asistente: Next conserva esta pantalla y al volver seguiría abierto.
       setPreguntando(false);
-      router.push("/rutina/armar");
+      // Navegación completa, como al generar: en producción el router de Next a veces no abría la pantalla.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
+      window.location.assign("/rutina/armar");
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo conectar con el servidor");
     }
@@ -300,6 +436,8 @@ export function GenerarRutina({
   function cancelar() {
     setPreguntando(false);
     setError("");
+    setFallo(null);
+    borrarBorrador(); // cancelar a propósito: la próxima vez arranca de cero
   }
 
   return (
@@ -319,25 +457,23 @@ export function GenerarRutina({
           Cargando...
         </div>
       )}
-      {preguntando && !generando && rutinas !== null && (
+      {preguntando && !generando && rutinas !== null && !fallo && (
         <PasoAsistente
           paso={indice + 1}
           total={pasos.length}
           titulo={TITULOS[actual]}
           ayuda={
-            actual === "camino"
-              ? "Después de la primera semana, la IA te propone las siguientes según lo que hiciste."
+            camino === "propia" && PARA_QUE_PROPIA[actual]
+              ? PARA_QUE_PROPIA[actual]
               : actual === "tiempo"
               ? nivelActual === "principiante"
                 ? "Para empezar, hasta 60 minutos. Es el tiempo total, con descansos."
                 : "Lo habitual son 60 minutos. Es el tiempo total, con descansos."
-              : actual === "dias" && nivelActual === "principiante"
-                ? "Para empezar, 2 o 3 días."
-                : actual === "split"
-                  ? ayudaCompatibilidad(nivelActual, objetivoActual, dias)
-                  : actual === "dias" && continuando && rutinaElegida
-                    ? `Continuás «${rutinaElegida.name}».`
-                    : undefined
+              : actual === "split"
+                ? `${PARA_QUE.split} ${ayudaCompatibilidad(nivelActual, objetivoActual, dias)}`
+                : actual === "dias" && continuando && rutinaElegida
+                  ? `Continuás «${rutinaElegida.name}». ${PARA_QUE.dias}`
+                  : PARA_QUE[actual]
           }
           onAtras={indice > 0 ? () => setPaso(pasos[indice - 1]) : cancelar}
           etiquetaAtras={indice > 0 ? "Volver" : "Cancelar"}
@@ -394,9 +530,9 @@ export function GenerarRutina({
               onChange={setMinutos} />
           )}
           {actual === "dias" && (
-            <div role="radiogroup" aria-label="Días por semana" className="grid grid-cols-3 gap-3">
-              {[2, 3, 4, 5, 6].map((d) => {
-                const permitido = diasPermitidos(nivelActual).includes(d);
+            <div role="radiogroup" aria-label="Días por semana" className="grid grid-cols-2 gap-3">
+              {DIAS_PERMITIDOS.map((d) => {
+                const permitido = DIAS_PERMITIDOS.includes(d);
                 return (
                   <button
                     key={d}
@@ -455,6 +591,21 @@ export function GenerarRutina({
             La IA está pensando tu rutina. Puede tardar hasta 2 minutos. No cierres esta página.
           </p>
         </div>
+      )}
+      {preguntando && !generando && fallo && (
+        <ErrorGeneracion
+          motivo={fallo.motivo}
+          detalle={fallo.detalle}
+          resetAt={fallo.resetAt}
+          onReintentar={generar}
+          onVolver={() => setFallo(null)}
+          onInicio={() => {
+            // El borrador queda: al volver a generar, lo elegido aparece marcado.
+            setFallo(null);
+            setPreguntando(false);
+            router.push("/");
+          }}
+        />
       )}
       {error && !preguntando && <ErrorMessage>{error}</ErrorMessage>}
     </>

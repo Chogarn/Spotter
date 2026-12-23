@@ -110,9 +110,28 @@ export function EvolucionEjercicio() {
   return (
     <section className="mt-4 mb-3 rounded-2xl bg-card p-4">
       <h3 className="mt-0 mb-2 font-heading text-xl font-bold">Evolución por ejercicio</h3>
-      {ejercicios && <BuscarEjercicio ejercicios={ejercicios} elegido={ejercicioId} onElegir={setEjercicioId} />}
+      {ejercicios && (
+        <BuscarEjercicio
+          ejercicios={ejercicios}
+          elegido={ejercicioId}
+onElegir={(id) => {
+            setError("");
+            setEjercicioId(id);
+          }}
+        />
+      )}
       {error && <InlineError>{error}</InlineError>}
-      {historial && historial.exercise_id === ejercicioId && <Linea historial={historial} />}
+      {historial && historial.exercise_id === ejercicioId ? (
+        <Linea historial={historial} />
+      ) : (
+        // Mientras llega el historial del ejercicio elegido, para que no parezca trabado.
+        ejercicioId !== null &&
+        !error && (
+          <p className="m-0 py-6 text-center text-sm text-muted-foreground" role="status">
+            Cargando…
+          </p>
+        )
+      )}
     </section>
   );
 }
@@ -285,7 +304,12 @@ function Linea({ historial }: { historial: ExerciseTimeline }) {
             strokeLinejoin="round"
           />
         )}
-        {/* Sin círculos en cada dato: solo el récord y el punto que estás mirando. */}
+        {/* Un círculo chico en cada semana con dato (aunque el peso no cambie), el récord lleno y el que estás mirando, más grande. */}
+        {xs.map((cx, i) =>
+          i === indiceRecord || i === mostrado ? null : (
+            <circle key={i} cx={cx} cy={ys[i]} r={3.5} className="fill-card stroke-disco-verde" strokeWidth="2" />
+          ),
+        )}
         <circle cx={xs[indiceRecord]} cy={ys[indiceRecord]} r={5} className="fill-disco-verde stroke-card" strokeWidth="2" />
         {mostrado !== indiceRecord && (
           <circle cx={xs[mostrado]} cy={ys[mostrado]} r={4.5} className="fill-card stroke-disco-verde" strokeWidth="2.5" />

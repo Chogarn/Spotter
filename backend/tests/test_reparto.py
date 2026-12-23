@@ -60,10 +60,12 @@ def test_una_diferencia_grande_entre_dos_dias_del_mismo_grupo_se_marca():
     assert any("Pecho tiene 9 series el Día 1 y 3 el Día 2" in p for p in problemas)
 
 
-def test_mas_de_9_series_de_un_grupo_en_un_dia_se_marca():
+def test_mas_de_12_series_de_un_grupo_en_un_dia_se_marca():
+    # Decisión 126: el tope pasó de 9 a 12.
     problemas = distribution_issues(rutina(dia(chest=13), dia(chest=12)))
 
-    assert any("Pecho tiene 13 series el Día 1: el máximo es 9" in p for p in problemas)
+    assert any("Pecho tiene 13 series el Día 1: el máximo es 12" in p for p in problemas)
+    assert not any("Día 2: el máximo" in p for p in problemas)
 
 
 def test_los_dias_tienen_que_tener_una_cantidad_parecida_de_series_grandes():
@@ -77,11 +79,11 @@ def test_el_complemento_no_completa_un_dia_y_tiene_su_tope():
     relleno = DayProposal(
         title="Día",
         exercises=[fuerza(m, sets=3) for m in BIG_GROUPS]
-        + [fuerza(Muscle.CORE, sets=4), fuerza(Muscle.BICEPS, sets=3)],
+        + [fuerza(Muscle.TRICEPS, sets=4), fuerza(Muscle.BICEPS, sets=3)],
     )
     problemas = distribution_issues(rutina(relleno, dia()))
 
-    assert any("El Día 1 tiene 7 series de bíceps, tríceps, gemelos, abdominales, aductores, antebrazo y tibial" in p for p in problemas)
+    assert any("El Día 1 tiene 7 series de bíceps, tríceps, gemelos, aductores, antebrazo y tibial" in p for p in problemas)
 
 
 def test_el_complemento_no_cuenta_como_grupo_grande():
@@ -100,7 +102,7 @@ def test_un_dia_solo_de_cardio_no_se_cuenta():
 
 
 def test_validate_routine_los_deja_como_avisos_y_como_pedido_de_reintento():
-    resultado = validate_routine(rutina(dia(chest=13), dia(chest=12)), Goal.MASA, Level.INTERMEDIO)
+    resultado = validate_routine(rutina(dia(chest=13), dia(chest=12), dia(chest=12)), Goal.MASA, Level.INTERMEDIO)
 
     assert resultado.ok  # no rechaza
     assert any(w.rule == "Reparto" for w in resultado.warnings)
@@ -115,7 +117,7 @@ def a_dict(r: RoutineProposal) -> dict:
 
 
 def rutina_catalogo(**series):
-    """Una rutina con ejercicios del catálogo: dos días con los 6 grupos grandes."""
+    """Una rutina con ejercicios del catálogo: tres días con los 6 grupos grandes."""
     def ej(g):
         return ejercicio(*g, sets=series.get(g[1], 3))
 
@@ -123,40 +125,30 @@ def rutina_catalogo(**series):
         "days": [
             {"title": "Día 1", "mobility_notes": None, "exercises": [ej(g) for g in GRANDES]},
             {"title": "Día 2", "mobility_notes": None, "exercises": [ejercicio(*g, sets=3) for g in GRANDES]},
+            {"title": "Día 3", "mobility_notes": None, "exercises": [ejercicio(*g, sets=3) for g in GRANDES]},
         ],
         "notices": [],
     }
 
 
-ELECCION = {"goal": "masa", "level": "principiante", "days": 2}
+ELECCION = {"goal": "masa", "level": "principiante", "days": 3}
 
 
 def generar(api, cuerpo=ELECCION):
     return api.post("/proposals/generate", json=cuerpo)
 
 
-def test_si_el_reparto_esta_mal_se_pide_de_nuevo_y_se_le_dice_cual(api, entorno, monkeypatch):
+def test_el_reparto_desparejo_se_acepta_al_primer_intento_con_el_aviso(api, entorno, monkeypatch):
+    """Decisión 139: el reparto desparejo ya no gasta un reintento (la cuota de Cloudflare es chica)."""
     con_perfil(api)
-    falso = usar_gemini(monkeypatch, rutina_catalogo(chest=9), rutina_catalogo())
+    falso = usar_gemini(monkeypatch, rutina_catalogo(chest=9))
 
     respuesta = generar(api)
 
     assert respuesta.status_code == 201
-    assert falso.llamadas == 2
-    assert "Reparto" in falso.prompts[1]
-    assert "Pecho tiene 9 series el Día 1 y 3 el Día 2" in falso.prompts[1]
-    assert not any(w["rule"] == "Reparto" for w in respuesta.json()["warnings"])
-
-
-def test_si_el_segundo_intento_sigue_mal_repartido_se_acepta_con_el_aviso(api, entorno, monkeypatch):
-    con_perfil(api)
-    falso = usar_gemini(monkeypatch, rutina_catalogo(chest=9), rutina_catalogo(chest=9))
-
-    respuesta = generar(api)
-
-    assert respuesta.status_code == 201
-    assert falso.llamadas == 2
-    assert any(w["rule"] == "Reparto" for w in respuesta.json()["warnings"])
+    assert falso.llamadas == 1
+    avisos = [w["message"] for w in respuesta.json()["warnings"] if w["rule"] == "Reparto"]
+    assert any("Pecho tiene 9 series el Día 1 y 3 el Día 2" in m for m in avisos)
 
 
 # --- el tiempo apagado (decisión 90) ---
@@ -194,5 +186,5 @@ def test_minutos_anteriores_se_ignoran_y_no_restringen_la_propuesta(api, entorno
     respuesta = generar(api, {**ELECCION, "minutes": 120})
 
     assert respuesta.status_code == 201
-    assert respuesta.json()["day_minutes"] == [50, 50]
+    assert respuesta.json()["day_minutes"] == [50, 50, 50]
     assert "La persona no elige minutos" in falso.prompts[0]

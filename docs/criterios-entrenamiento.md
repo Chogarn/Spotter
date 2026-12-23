@@ -68,7 +68,7 @@ Es historia: el ACSM 2026 la reemplaza.
 - No da minutos específicos para entrenamiento de fuerza.
 - La revisión sistemática de 2025 (de segunda mano) coincide: combinar entrenamiento de fuerza con restricción calórica conserva la masa muscular.
 
-**Consecuencia para el producto:** la evidencia no dice que "perder grasa" requiera una rutina de fuerza distinta; lo que cambia es el **cardio** y la **alimentación**. **Decisión del usuario (2026-10-08):** "perder grasa" es un objetivo con **más cardio y menos fuerza**, y la alimentación queda fuera de la app. El cardio se planifica y registra como ejercicio con duración en minutos. La fuerza se mantiene al mínimo de R1 (al menos 2 días por semana). R17 resuelve los minutos: la IA elige entre 150 y 300 por semana y el código valida ese rango.
+**Consecuencia para el producto:** la evidencia no dice que "perder grasa" requiera una rutina de fuerza distinta; lo que cambia es el **cardio** y la **alimentación**. **Decisión del usuario (2026-10-08):** "perder grasa" es un objetivo con **más cardio y menos fuerza**, y la alimentación queda fuera de la app. El cardio se planifica y registra como ejercicio con duración en minutos. La fuerza se mantiene al mínimo de R1 (al menos 2 días por semana). R17 resuelve los minutos: **desde la decisión 125 (2026-11-10), de 20 a 30 por día de entrenamiento**, y 150 a 300 por semana queda solo como referencia.
 
 ### ACSM 2026, series por ejercicio (leído en el texto completo el 2026-10-10)
 
@@ -111,8 +111,8 @@ Fuente: *Resistance Training Prescription for Muscle Function, Hypertrophy, and 
 |---|---|---|---|---|---|
 | R1 | Mínimo de **2 días de fuerza por semana**, cubriendo todos los grupos musculares grandes | Evidencia | ACSM 2026 y OMS 2020. Certeza moderada | Código | Crear |
 | R2 | Por defecto, **cada grupo grande se trabaja 2 veces por semana**. Una sola vez no es error si el volumen alcanza | Convención con apoyo indirecto | Meta-análisis de frecuencia: con volumen igual, la frecuencia casi no cambia el resultado | Gemini | Crear |
-| R3 | **Masa muscular:** apuntar a **10 series o más por semana** por grupo muscular y no pasar de unas 18 a 20 | Evidencia | ACSM 2026. Certeza media; el texto no concilia el piso con el tope. **Vale también para principiantes** (decisión del estudiante): la evidencia viene sobre todo de personas sin experiencia. **Se cuenta solo en los 6 grupos grandes** (decisión del estudiante, 2026-10-08) | Código (avisa) | Crear |
-| R4 | **Fuerza:** **2 a 3 series por ejercicio**, cargas de 80 % del máximo o más, y el ejercicio principal al comienzo de la sesión | Evidencia | ACSM 2026 | Código (series por ejercicio) y Gemini (carga y orden) | Crear |
+| R3 | **Masa muscular:** apuntar a **10 series o más por semana** por grupo muscular y no pasar de unas 18 a 20. **Modificada el 2026-11-10 (decisión 126):** 10 es el mínimo, la IA apunta a **12 a 20** y **pasar de 20 está permitido** (el código ya no avisa por arriba) | Evidencia | ACSM 2026. Certeza media; el texto no concilia el piso con el tope. **Vale también para principiantes** (decisión del estudiante): la evidencia viene sobre todo de personas sin experiencia. **Se cuenta solo en los 6 grupos grandes** (decisión del estudiante, 2026-10-08) | Código (avisa) | Crear |
+| R4 | **Fuerza:** **2 a 3 series por ejercicio**, cargas de 80 % del máximo o más, y el ejercicio principal al comienzo de la sesión. **Modificada el 2026-11-10 (decisión 126, diseño del usuario, sin fuente):** en masa y fuerza, **3 a 4 series por ejercicio**; carga y orden siguen igual | Evidencia | ACSM 2026 | Código (series por ejercicio) y Gemini (carga y orden) | Crear |
 | R5 | Las series **indirectas cuentan como 0,5** y las directas como 1 | Convención con apoyo parcial | Pelland 2026, solo resumen. No es norma oficial | Código | Siempre |
 
 ### Carga, esfuerzo y descanso
@@ -135,8 +135,8 @@ Fuente: *Resistance Training Prescription for Muscle Function, Hypertrophy, and 
 
 | # | Regla | Tipo | Fuente y certeza | Cómo se aplica | Cuándo |
 |---|---|---|---|---|---|
-| R11 | **La persona elige de 2 a 6 días** por semana; el código exige que la propuesta traiga exactamente esa cantidad. Elige además una estructura compatible: cuerpo completo, torso/pierna o PPL, según nivel, objetivo y días. Ninguna fuente prescribe el número de días ni la estructura. *(Días: decisión 52. Estructuras: decisión 91)* | Decisión de producto y convención | El ACSM 2026 no encontró diferencias entre 1 y más de 5 días con igual volumen; no prescribe splits | Código valida los días y el split | Crear y continuar |
-| R12 | **Principiantes:** 2 o 3 días y cuerpo completo. El código no ofrece otros splits para este nivel. | Convención compatible con la evidencia | ACSM 2009 recomendaba cuerpo completo para novatos; esa pauta fue reemplazada en 2026 | Código | Crear y continuar |
+| R11 | **La persona elige de 2 a 6 días** por semana (**desde la decisión 126, de 3 a 6, con cualquier nivel**); el código exige que la propuesta traiga exactamente esa cantidad. Elige además una estructura compatible: cuerpo completo, torso/pierna o PPL, según nivel, objetivo y días. Ninguna fuente prescribe el número de días ni la estructura. *(Días: decisión 52. Estructuras: decisión 91)* | Decisión de producto y convención | El ACSM 2026 no encontró diferencias entre 1 y más de 5 días con igual volumen; no prescribe splits | Código valida los días y el split | Crear y continuar |
+| R12 | **Principiantes:** 2 o 3 días y cuerpo completo. El código no ofrece otros splits para este nivel. **Modificada el 2026-11-10 (decisión 126):** los días pasan a ser de 3 a 6, como el resto; sigue solo cuerpo completo | Convención compatible con la evidencia | ACSM 2009 recomendaba cuerpo completo para novatos; esa pauta fue reemplazada en 2026 | Código | Crear y continuar |
 
 ### Clasificación y equilibrio
 
@@ -156,7 +156,7 @@ Fuente: *Resistance Training Prescription for Muscle Function, Hypertrophy, and 
 
 | # | Regla | Tipo | Fuente y certeza | Cómo se aplica | Cuándo |
 |---|---|---|---|---|---|
-| R17 | Para el objetivo **perder grasa**, la IA define los **minutos de cardio semanales** de cada persona según su perfil (nivel) y la carga de fuerza, **dentro de 150 a 300 minutos por semana** a intensidad moderada. El usuario puede editarlos | Evidencia (el rango) y decisión de diseño (la IA elige dentro) | OMS 2020 (150 a 300 minutos de aeróbico moderado, recomendación fuerte, certeza moderada) y ACSM 2009 (150 a 250 pérdida modesta, más de 250 pérdida significativa; resumen oficial) | **Gemini elige y el código valida el rango** | Crear y cerrar semana |
+| R17 | **Modificada el 2026-11-10 (decisión 125).** Para el objetivo **perder grasa**, **cada día de entrenamiento lleva de 20 a 30 minutos de cardio** a intensidad moderada, sumando todas las máquinas de ese día; nunca más de 30 en un día. **150 a 300 minutos por semana queda como referencia general**, que no obliga a sumar cardio: con pocos días la semana queda por debajo. La app planifica solo lo que se hace en el gimnasio. *(Antes: la IA elegía de 150 a 300 por semana y el código validaba ese rango)* | Evidencia (la referencia semanal) y decisión de diseño (el rango por día) | OMS 2020 (150 a 300 minutos de aeróbico moderado por semana, recomendación fuerte, certeza moderada; la OMS cuenta **toda** la actividad física, también la del tiempo libre, el transporte, el trabajo y la casa, verificado el 2026-11-10 en su hoja informativa) y ACSM 2009 (150 a 250 pérdida modesta, más de 250 pérdida significativa; resumen oficial). **Los 20 a 30 por día no tienen fuente:** es diseño del usuario (los turnos de las máquinas de cardio en los gimnasios grandes) | **Gemini elige y el código valida el rango de cada día** (si no, pide la rutina de nuevo) | Crear y cerrar semana |
 | R32 | Para el objetivo **perder grasa**, el plan incluye **cardio** además de la fuerza. *(Antes C1)* | Decisión de producto | ACSM 2009: la actividad aeróbica es lo que más pesa para bajar de peso | Gemini | Crear |
 | R33 | La **intensidad** del cardio se indica en las indicaciones de ejecución (por ejemplo, "ritmo moderado, que puedas hablar"). *(Antes C5)* | Convención | Sin fuente específica. Certeza baja | Gemini | Crear |
 
@@ -176,7 +176,7 @@ Fuente: *Resistance Training Prescription for Muscle Function, Hypertrophy, and 
 | R20 | Fuerza para "perder grasa": **2 a 4 series duras por grupo grande por semana** (R3 no se aplica a este objetivo) | Síntesis del investigador | Sin cifra publicada: es una síntesis. Certeza baja | Código | Crear |
 | R21 | **Tipo de cardio libre** (continuo o por intervalos), sin prometer que uno queme más grasa | Evidencia | Wewege 2017 y Keating 2017: reducen grasa de forma similar. Certeza media | Gemini | Crear |
 | R22 | Si cardio y fuerza van el mismo día, **fuerza primero**; si se dividen en dos sesiones, **3 horas o más** de separación | Evidencia débil | Eddens 2018, Feng 2025, Schumann 2022 (solo resúmenes). Certeza baja-media | Gemini | Crear |
-| R23 | El cardio de un **principiante** empieza cerca de **150 a 250 minutos** y sube hacia 300 con el tiempo (dentro de R17) | Convención | Sin fuente específica. Certeza baja | Gemini | Crear y cerrar semana |
+| R23 | **Sin efecto desde la decisión 125** (R17 pasó a ser por día y ya no se elige un total semanal). Texto original: el cardio de un **principiante** empieza cerca de **150 a 250 minutos** y sube hacia 300 con el tiempo (dentro de R17) | Convención | Sin fuente específica. Certeza baja | Gemini | Crear y cerrar semana |
 
 ### Mantenerse activo (antes también "condición general")
 
@@ -185,7 +185,7 @@ Fuente: *Resistance Training Prescription for Muscle Function, Hypertrophy, and 
 | # | Regla | Tipo | Fuente y certeza | Cómo se aplica | Cuándo |
 |---|---|---|---|---|---|
 | R24 | **REEMPLAZADA por R25 (decisión 100, 2026-10-26): ya no se aplica.** Texto original, solo como referencia: **Mantenerse activo:** 2 sesiones de fuerza, **2 series por ejercicio**, 4 a 6 series semanales por grupo grande, y aeróbico de 150 minutos moderados. *(Modificada 2026-10-10: el piso de series pasó de 1 a 2 porque el ACSM 2026 recomienda al menos 2 por ejercicio; el tope de 2 se mantiene)* | Síntesis del investigador | OMS 2020 (el piso de 2 días y 150 min) y ACSM 2026 (al menos 2 series por ejercicio); el resto es interpolación. Certeza baja-moderada | Código | Crear |
-| R25 | **Mantenerse activo (antes "condición general"):** 2 a 3 sesiones de fuerza, 2 a 3 series por ejercicio, 6 a 10 series semanales por grupo grande, y aeróbico de 150 a 300 minutos | Síntesis del investigador | OMS 2020 y ACSM 2026 (2 a 3 series por ejercicio); el resto es interpolación. Certeza baja-moderada | Código | Crear |
+| R25 | **Mantenerse activo (antes "condición general"):** 2 a 3 sesiones de fuerza, 2 a 3 series por ejercicio, 6 a 10 series semanales por grupo grande, y aeróbico de 150 a 300 minutos. **Desde la decisión 125:** el aeróbico es de **20 a 30 minutos por día de entrenamiento**, como R17, pero el código solo avisa; 150 a 300 queda como referencia | Síntesis del investigador | OMS 2020 y ACSM 2026 (2 a 3 series por ejercicio); el resto es interpolación. Certeza baja-moderada | Código | Crear |
 | R26 | **Movilidad y equilibrio:** 2 veces por semana, de 5 a 10 minutos, indicados como **texto** en el día (`mobility_notes`), sin series ni tilde | Convención | ACSM 2011 (resumen): flexibilidad 2 o más días y equilibrio 2 a 3 días. Certeza baja | Gemini | Crear |
 
 ### Repeticiones, progresión, esfuerzo y fatiga
@@ -202,7 +202,7 @@ Fuente: *Resistance Training Prescription for Muscle Function, Hypertrophy, and 
 
 Estas dudas **no están resueltas** y no las decide la IA:
 
-- **Minutos de cardio según el nivel:** R17 fija el rango, pero la evidencia no dice cómo variar entre un principiante (cerca de 150) y alguien con más experiencia (cerca de 300). Queda a criterio de la IA dentro del rango.
+- **Minutos de cardio según el nivel** (desde la decisión 125 el rango es por día, de 20 a 30): R17 fija el rango, pero la evidencia no dice cómo variar entre un principiante (cerca de 150) y alguien con más experiencia (cerca de 300). Queda a criterio de la IA dentro del rango.
 - **A qué músculos aplica R3 (resuelta 2026-10-08):** solo a los 6 grupos grandes (pecho, espalda, hombros, cuádriceps, isquios y glúteos); bíceps, tríceps, gemelos y core trabajan por las series indirectas (R5). Ver la decisión 31.
 - **Esfuerzo (R29):** la equivalencia entre "2 o 3 repeticiones en reserva" y un esfuerzo de 7 u 8 está aprobada como deducción, pero **sigue sin verificarse en la tabla original** de Zourdos 2016.
 - **Bajar la carga cuando el usuario no llega a las repeticiones (hueco encontrado el 2026-10-09):** R9, R10 y R28 solo cubren subir o no subir, y R31 baja la carga solo por dolor. **Resuelta el 2026-10-16 con R36** (decisión 73): sin comentario de fatiga se mantiene, y con fatiga o cargas altas se baja un escalón del equipo.
@@ -239,9 +239,11 @@ No son R1 a R36 (no salen de las fuentes): las eligió el usuario para que el vo
 |---|---|
 | Días en que se trabaja cada grupo grande | al menos 2, si la rutina tiene 3 o más días de fuerza |
 | Diferencia de series entre los días de un mismo grupo | 3 como máximo |
-| Series de un mismo grupo en un día | 9 como máximo (3 ejercicios de 3 series) |
+| Series de un mismo grupo en un día | 12 como máximo (antes 9; decisión 126) |
 | Diferencia de series de grupos grandes entre el día con más y el con menos | 4 como máximo |
-| Complemento (bíceps, tríceps, gemelos y abdominales) | hasta 6 series por día; no cuenta para los grupos grandes ni completa un día |
+| Complemento (bíceps, tríceps, gemelos y abdominales) | hasta 6 series por día, **sin contar los abdominales** (decisión 126); no cuenta para los grupos grandes ni completa un día |
+
+**Ejercicios y series por día (decisión 126, 2026-11-10, diseño del usuario, sin fuente).** Solo en **masa y fuerza**: cada día de fuerza lleva **6 ejercicios o más**, sin contar abdominales ni cardio (bíceps, tríceps y gemelos sí cuentan), y cada ejercicio de fuerza lleva **de 3 a 4 series**. El código lo comprueba como el reparto (pide de nuevo una vez y después avisa). Como guía para la IA, sin control del código: **2 a 5 ejercicios por grupo grande por semana**. **Abdominales**, en todos los objetivos: al menos 2 días por semana, 1 ejercicio de 3 series, aparte de los 6 (solo en el prompt). Perder grasa y mantenerme activo siguen con su volumen (R20 y R25).
 
 ## Aductores, antebrazo y tibial (decisión 99, 2026-10-26)
 

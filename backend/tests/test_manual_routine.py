@@ -1,4 +1,4 @@
-"""La rutina que arma la persona (decisión 113)."""
+"""La rutina que arma la persona (decisión 160)."""
 
 from app.ai.catalog import load_catalog
 from app.models import AiCall, PlanProposal, Routine, WeekPlan
@@ -31,7 +31,7 @@ def pedido(*dias, **cambios):
 
 def completa(**cambios):
     dia = [item(i) for i in SEIS]
-    return pedido(dia, dia, **cambios)
+    return pedido(dia, dia, dia, **cambios)
 
 
 def test_los_ids_de_la_prueba_existen():
@@ -83,7 +83,7 @@ def test_las_reglas_avisan_pero_no_bloquean(api):
 
     cuerpo = api.post(
         "/proposals/manual",
-        json=pedido([item("press_banca_mancuernas")], [item("prensa_piernas")]),
+        json=pedido([item("press_banca_mancuernas")], [item("prensa_piernas")], [item("prensa_piernas")]),
     ).json()
 
     por_regla = {w["rule"]: w["message"] for w in cuerpo["warnings"]}
@@ -91,6 +91,7 @@ def test_las_reglas_avisan_pero_no_bloquean(api):
     volumen = [w["message"] for w in cuerpo["warnings"] if w["rule"] == "R3"]
     assert len(volumen) == 1  # agrupado, sin repetir los que ya nombra R1
     assert "pecho (3)" in volumen[0] and "espalda" not in volumen[0]
+    assert "Peso" not in por_regla  # el peso es opcional
     assert api.post(f"/proposals/{cuerpo['id']}/accept").status_code == 200
 
 
@@ -100,10 +101,10 @@ def test_el_titulo_del_dia_sale_de_los_musculos(api):
 
     dias = api.post(
         "/proposals/manual",
-        json=pedido([item("press_banca_mancuernas"), item("remo_mancuerna_un_brazo")], [item(cardio, sets=1, amount=30)]),
+        json=pedido([item("press_banca_mancuernas"), item("remo_mancuerna_un_brazo")], [item(cardio, sets=1, amount=30)], [item("prensa_piernas")]),
     ).json()["routine"]["days"]
 
-    assert [d["title"] for d in dias] == ["Pecho, espalda", "Cardio"]
+    assert [d["title"] for d in dias] == ["Pecho, espalda", "Cardio", "Cuádriceps"]
     serie = dias[1]["exercises"][0]
     assert serie["sets"] == [
         {"reps": None, "duration_minutes": 30, "duration_seconds": None, "target_weight_kg": None}
@@ -116,13 +117,13 @@ def test_rechaza_lo_que_no_se_puede_guardar(api):
     dia = [item("prensa_piernas")]
     avanzado = next(c.id for c in load_catalog() if c.level.value != "principiante")
     malos = {
-        "día vacío": pedido(dia, []),
-        "4 días de principiante": pedido(dia, dia, dia, dia),
-        "un solo día": pedido(dia),
-        "repetido en el día": pedido(dia, dia + dia),
-        "fuera del catálogo": pedido(dia, [item("inventado")]),
-        "nivel más alto": pedido(dia, [item(avanzado)]),
-        "demasiadas repeticiones": pedido(dia, [item("prensa_piernas", amount=51)]),
+        "día vacío": pedido(dia, dia, []),
+        "dos días": pedido(dia, dia),
+        "siete días": pedido(*[dia] * 7),
+        "repetido en el día": pedido(dia, dia, dia + dia),
+        "fuera del catálogo": pedido(dia, dia, [item("inventado")]),
+        "nivel más alto": pedido(dia, dia, [item(avanzado)]),
+        "demasiadas repeticiones": pedido(dia, dia, [item("prensa_piernas", amount=51)]),
     }
     for nombre, cuerpo in malos.items():
         assert api.post("/proposals/manual", json=cuerpo).status_code == 422, nombre
@@ -159,7 +160,7 @@ def test_la_semana_2_la_propone_la_ia_con_lo_realizado(api, entorno, monkeypatch
     falso = usar_gemini(monkeypatch, rutina(), rutina())
 
     respuesta = api.post(
-        "/proposals/generate", json={"routine_id": aceptada["routine_id"], "days": 2}
+        "/proposals/generate", json={"routine_id": aceptada["routine_id"], "days": 3}
     )
 
     assert respuesta.status_code == 201

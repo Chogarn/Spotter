@@ -3,7 +3,7 @@
 import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, useTransition } from "react";
+import { useEffect, useState } from "react";
 
 import { EditarSeries } from "@/components/armar/EditarSeries";
 import { ElegirEjercicio } from "@/components/armar/ElegirEjercicio";
@@ -51,7 +51,7 @@ async function propuestaPropiaPendiente(): Promise<Proposal | null> {
   return propuesta.manual ? propuesta : null;
 }
 
-// "Armarla yo" (decisión 113): la persona elige los ejercicios de cada día. Retoma el borrador de
+// "Armarla yo" (decisión 160): la persona elige los ejercicios de cada día. Retoma el borrador de
 // este aparato o, si ya la mandó a revisar, la propuesta pendiente. Nada toca el plan hasta aceptarla.
 export default function ArmarPage() {
   const router = useRouter();
@@ -66,7 +66,6 @@ export default function ArmarPage() {
   const [editando, setEditando] = useState<{ ejercicio: EjercicioCatalogo; posicion: number | null } | null>(null);
   const [descartando, setDescartando] = useState(false);
   const [enviando, setEnviando] = useState(false);
-  const [navegando, startTransition] = useTransition();
 
   // Se vuelve a leer cada vez que se muestra la pantalla: Next la conserva oculta al navegar.
   useEffect(() => {
@@ -113,7 +112,7 @@ export default function ArmarPage() {
   const porId = new Map(catalogo.map((c) => [c.id, c]));
   const musculos = [...new Set(dia.map((e) => MUSCULO[porId.get(e.id)?.primary_muscle ?? ""]).filter(Boolean))];
   const series = dia.reduce((total, e) => total + e.sets, 0);
-  const ocupado = enviando || navegando;
+  const ocupado = enviando;
 
   function cambiarDia(nuevo: ItemArmado[]) {
     if (!rutina || usuario === null) return;
@@ -166,7 +165,10 @@ export default function ArmarPage() {
         const propuesta: Proposal = await res.json();
         // Desde acá la guarda el servidor: "Seguir editando" la trae de la propuesta.
         borrarBorrador(usuario);
-        startTransition(() => router.push(`/rutina/propuesta/${propuesta.id}`));
+        // Navegación completa, como al generar con la IA (en producción el router a veces no la abría).
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
+        window.location.assign(`/rutina/propuesta/${propuesta.id}`);
+        return; // el botón queda bloqueado hasta que cambia la página
       } else {
         setError(await readError(res));
       }

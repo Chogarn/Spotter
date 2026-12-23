@@ -152,6 +152,12 @@ class Profile(Base):
     legal_notice_accepted_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True)
     )
+    # La versión del aviso aceptada (`app/legal.py`). Sin versión, o con otra, la app pide aceptar.
+    legal_notice_version: Mapped[str | None] = mapped_column(String(20))
+    # Consentimiento explícito para los datos de salud (art. 9 RGPD). Retirarlo lo deja en blanco y
+    # apaga "Generar rutina"; los datos quedan guardados (decisión del usuario, 2026-11-12).
+    health_consent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    health_consent_version: Mapped[str | None] = mapped_column(String(20))
 
     user: Mapped[User] = relationship(back_populates="profile")
 
@@ -365,6 +371,13 @@ class WorkoutSession(Base):
     # Cuándo tocó "Empezar día" (decisión 82). Reabrir el día lo vacía; solo sirve para medir
     # cuánto tardó.
     started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # Pausa del modo entrenar (decisión 121): cuándo se tocó "Detener" (vacío si no está detenido)
+    # y cuántos segundos estuvo detenido en total. Esos segundos no cuentan en la duración del día.
+    paused_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    paused_seconds: Mapped[int] = mapped_column(Integer, server_default="0", default=0)
+    # Entrada en calor (decisión 122): los minutos que midió el cronómetro al tocar "Finalizar".
+    # Vacío si no se hizo (o se salteó).
+    warmup_minutes: Mapped[int | None] = mapped_column(Integer)
     feeling: Mapped[Feeling | None] = mapped_column(enum_column(Feeling))
     notes: Mapped[str | None] = mapped_column(Text)
 
@@ -548,6 +561,41 @@ class AiCall(Base):
     )
 
 
+class GenerationLog(Base):
+    """Una fila por intento de "Generar rutina", solo para nosotros (decisión 141, 2026-11-14).
+
+    Guarda los parámetros pedidos, el resultado del intento y los CÓDIGOS de las reglas que fallaron
+    (los de `Issue.rule`: R1, R3, Catálogo, Reparto, Split, Peso…, o JSON e IA). Sin mensajes, sin
+    nombres de ejercicios y sin datos de la persona. Ninguna pantalla la muestra. Se consulta con
+    `python -m app.scripts.resumen_fallos`. Como `ai_calls`, borrar la cuenta no la arrastra.
+    """
+
+    __tablename__ = "generation_logs"
+    __table_args__ = (Index("ix_generation_logs_created_at", "created_at"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+    user_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"))
+    kind: Mapped[str] = mapped_column(String(32))  # generate (rutina nueva) o week_close (continuar)
+    goal: Mapped[str] = mapped_column(String(32))
+    level: Mapped[str] = mapped_column(String(32))
+    days: Mapped[int | None] = mapped_column(SmallInteger)
+    split: Mapped[str | None] = mapped_column(String(32))
+    provider: Mapped[str | None] = mapped_column(String(32))
+    model: Mapped[str | None] = mapped_column(String(96))
+    attempt: Mapped[int] = mapped_column(SmallInteger)
+    # ok, ok_con_avisos, reintentada, rechazada o error_ia
+    outcome: Mapped[str] = mapped_column(String(24))
+    codes: Mapped[list[str]] = mapped_column(
+        JSON().with_variant(JSONB(), "postgresql"), default=list, server_default="[]"
+    )
+    duration_ms: Mapped[int] = mapped_column(Integer)
+    # ¿La rutina de este intento fue la que se le mostró a la persona?
+    shown: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false")
+
+
 # gemini-embedding-001 a 768 dimensiones (una de las recomendadas por Google). Cambiarla exige
 # una migración y reindexar el catálogo.
 EMBEDDING_DIM = 768
@@ -566,6 +614,29 @@ class CatalogEmbedding(Base):
     text_hash: Mapped[str] = mapped_column(String(64))
     model: Mapped[str] = mapped_column(String(64))
     # En PostgreSQL es un `vector(768)` de pgvector; en SQLite de los tests, una lista en JSON.
+    embedding: Mapped[list[float]] = mapped_column(
+        JSON().with_variant(Vector(EMBEDDING_DIM), "postgresql")
+    )
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now()
+    )
+
+
+class QueryEmbedding(Base):
+    """El vector de la consulta del RAG para un objetivo y un nivel (decisión 139).
+
+    La consulta sale solo del objetivo y el nivel (las limitaciones no entran), así que hay 12
+    posibles: se calculan una vez con `app.scripts.index_catalog`, con el mismo modelo que el
+    catálogo, y al generar no se llama a ninguna API de embeddings. `goal` y `level` son los valores
+    de los enumerados, como texto. Es un dato derivado: se puede borrar y volver a generar.
+    """
+
+    __tablename__ = "query_embeddings"
+
+    goal: Mapped[str] = mapped_column(String(32), primary_key=True)
+    level: Mapped[str] = mapped_column(String(32), primary_key=True)
+    text_hash: Mapped[str] = mapped_column(String(64))
+    model: Mapped[str] = mapped_column(String(64))
     embedding: Mapped[list[float]] = mapped_column(
         JSON().with_variant(Vector(EMBEDDING_DIM), "postgresql")
     )
