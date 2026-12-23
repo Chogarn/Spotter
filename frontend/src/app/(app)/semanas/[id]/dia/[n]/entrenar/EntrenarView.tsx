@@ -910,6 +910,7 @@ function SerieEnGrande({
             <TablaSeries
               kind={ejercicio.kind}
               sets={ejercicio.sets}
+              anterior={ejercicio.previous}
               actual={pos.serie}
               borrador={borrador}
               onBorrador={(i, valores) => setBorrador((b) => ({ ...b, [i]: valores }))}

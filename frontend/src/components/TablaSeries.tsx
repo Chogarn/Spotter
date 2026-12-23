@@ -4,7 +4,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { useState } from "react";
 
 import { readError, type ExerciseItem, type SetItem, apiFetch } from "@/lib/api";
-import { realAsSet } from "@/lib/format";
+import { antesDeSerie, realAsSet } from "@/lib/format";
 import { Disco } from "@/components/Disco";
 import { InlineError } from "@/components/ErrorMessage";
 import { cn } from "cn";
@@ -51,9 +51,12 @@ export function cuerpoDeSerie(kind: ExerciseItem["kind"], valores: SetItem): Rec
 // fila por serie, con sus kilos y repeticiones (o minutos, o segundos), que se escriben o se mueven
 // con las flechas. La serie que toca va resaltada. Lo que se cambia en una serie sin hacer queda
 // como borrador y se guarda con "Serie hecha"; una serie ya hecha se guarda al cambiarla.
+// La columna "Antes" (decisión 161) muestra lo hecho en esa serie la semana anterior, solo para
+// leer; con ella, las reps van más angostas para que entre un peso como "102,5" a 360 px. Si el ejercicio no estaba en la semana anterior (o es la primera), la columna no aparece.
 export function TablaSeries({
   kind,
   sets,
+  anterior,
   actual,
   borrador,
   onBorrador,
@@ -64,6 +67,7 @@ export function TablaSeries({
 }: {
   kind: ExerciseItem["kind"];
   sets: SetItem[];
+  anterior: ExerciseItem["previous"];
   actual: number;
   borrador: Record<number, SetItem>;
   onBorrador: (indice: number, valores: SetItem) => void;
@@ -101,12 +105,13 @@ export function TablaSeries({
 
   return (
     <div className="mt-2">
-      <table className="w-full border-separate border-spacing-y-1.5 text-center">
+      <table className="w-full table-fixed border-separate border-spacing-y-1.5 text-center">
         <thead>
           <tr className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
-            <th className="w-12 font-semibold">Serie</th>
+            <th className={cn("font-semibold", anterior ? "w-10" : "w-12")}>Serie</th>
+            {anterior && <th className="w-13 font-semibold">Antes</th>}
             {campos.map((c) => (
-              <th key={c} className="font-semibold">
+              <th key={c} className={cn("font-semibold", anterior && c === "reps" && "w-[31%]")}>
                 {ETIQUETA[c]}
               </th>
             ))}
@@ -123,6 +128,15 @@ export function TablaSeries({
                     {i + 1}
                   </Disco>
                 </td>
+                {anterior && (
+                  <td className={cn("align-top font-heading text-lg font-bold text-muted-foreground", resaltada && "py-1")}>
+                    <div className="flex h-12 flex-col justify-center leading-5 whitespace-nowrap">
+                      {antesDeSerie(kind, anterior[i]).map((renglon) => (
+                        <span key={renglon}>{renglon}</span>
+                      ))}
+                    </div>
+                  </td>
+                )}
                 {campos.map((c, j) => (
                   <td key={c} className={cn("px-1 align-top", j === campos.length - 1 && "rounded-r-xl", resaltada && "py-1")}>
                     <Casilla
@@ -205,7 +219,7 @@ function Casilla({
             if (e.key === "Enter") e.currentTarget.blur();
           }}
           className={cn(
-            "h-12 w-full min-w-0 rounded-lg border-[1.5px] bg-card text-center font-heading text-2xl font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+            "h-12 w-full min-w-0 px-1 rounded-lg border-[1.5px] bg-card text-center font-heading text-2xl font-bold outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
             cambiada ? "border-disco-azul text-disco-azul" : "border-border text-disco-tinta",
           )}
         />

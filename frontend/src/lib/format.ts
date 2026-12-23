@@ -60,6 +60,15 @@ export function realAsSet(real: RealSet): SetItem {
   };
 }
 
+// Lo realizado en una serie la semana anterior, en renglones cortos para la columna "Antes" de la
+// tabla de series (decisión 161): kilos y repeticiones, segundos o minutos. "—" si no hay dato.
+export function antesDeSerie(kind: ExerciseItem["kind"], real: RealSet | null | undefined): string[] {
+  if (!real) return ["—"];
+  if (kind !== "strength") return [setText(kind, realAsSet(real))];
+  const reps = `× ${number(real.reps ?? 0)}`;
+  return real.weight_kg === null ? [reps] : [`${number(real.weight_kg)} kg`, reps];
+}
+
 // ¿Lo realizado es distinto de lo que tocaba?
 export function differsFromPlan(plan: SetItem, real: RealSet): boolean {
   return (

@@ -20,6 +20,41 @@ test.describe("Modo entrenar", () => {
     expect(segunda.real).toBeNull();
   });
 
+  test("la tabla de series muestra la columna \"Antes\" y entra a 360 px", async ({ page, cuenta }) => {
+    await page.setViewportSize({ width: 360, height: 780 });
+    await entrar(page, cuenta);
+    const entrenar = `/semanas/${cuenta.week_id}/dia/1/entrenar`;
+    const tabla = page.getByRole("button", { name: "Series · kilos y reps" });
+
+    // Primera semana de la rutina: no hay con qué comparar y la columna no aparece.
+    await page.goto(entrenar);
+    await tabla.click();
+    await expect(page.getByRole("columnheader", { name: "Kilos" })).toBeVisible();
+    await expect(page.getByRole("columnheader", { name: "Antes" })).toHaveCount(0);
+
+    // Con semana anterior (simulada en la respuesta de la API): la serie 1 con dato, la 2 sin registrar.
+    await page.route(`**/weeks/${cuenta.week_id}/days/1`, async (route) => {
+      const respuesta = await route.fetch();
+      const dia = await respuesta.json();
+      const vacia = { duration_minutes: null, duration_seconds: null };
+      dia.exercises[0].previous = [{ reps: 12, weight_kg: 102.5, ...vacia }, null];
+      dia.exercises[0].sets[0].target_weight_kg = 102.5;
+      await route.fulfill({ response: respuesta, json: dia });
+    });
+    await page.goto(entrenar);
+    await tabla.click();
+    await expect(page.getByRole("columnheader", { name: "Antes" })).toBeVisible();
+    await expect(page.getByRole("row").nth(1)).toContainText("102,5 kg× 12");
+    await expect(page.getByRole("row").nth(2)).toContainText("—");
+
+    // Nada se sale de la pantalla y el peso largo entra entero en su casilla.
+    const ancho = await page.evaluate(() => document.documentElement.scrollWidth);
+    expect(ancho).toBeLessThanOrEqual(360);
+    const kilos = page.getByRole("textbox", { name: "Serie 1: kilos" });
+    await expect(kilos).toHaveValue("102,5");
+    expect(await kilos.evaluate((e) => e.scrollWidth <= e.clientWidth)).toBe(true);
+  });
+
   test("al terminar el día muestra el fin del día y \"Cerrar\" lo cierra", async ({ page, cuenta }) => {
     await entrar(page, cuenta);
     await page.goto(`/semanas/${cuenta.week_id}/dia/1/entrenar`);
