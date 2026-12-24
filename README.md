@@ -208,7 +208,7 @@ Son 781 tests. Usan una base SQLite en memoria y una IA simulada: no necesitan P
 
 ### Tests de pantallas (Playwright)
 
-Un navegador de verdad recorre la app: iniciar sesión, "Serie hecha" con el descanso, el fin del día y cerrar la semana. Cada test crea un usuario descartable (`backend/app/scripts/e2e_usuario.py`, que se niega a correr en producción) y lo borra al terminar; ninguno llama a la IA. Con el entorno de desarrollo levantado, desde `frontend/` en tu PC (la primera vez, `npm ci`):
+Un navegador de verdad recorre la app: iniciar sesión, "Serie hecha" con el descanso, la columna "Antes" de la tabla de series, el fin del día, cerrar la semana y "Armarla yo". Cada test crea un usuario descartable (`backend/app/scripts/e2e_usuario.py`, que se niega a correr en producción) y lo borra al terminar; ninguno llama a la IA. Con el entorno de desarrollo levantado, desde `frontend/` en tu PC (la primera vez, `npm ci`):
 
 ```bash
 npm run e2e
