@@ -1,10 +1,13 @@
-"""La rutina que arma la persona (decisión 160), sin IA y sin llamadas a Gemini.
+"""La rutina que arma la persona (decisiones 160 y 162), sin IA en ninguna de sus semanas.
 
 Se convierte en una `RoutineProposal` común, con las etiquetas del catálogo: así usa la misma
 vista previa, el mismo "Aceptar" y el mismo historial que una rutina de la IA.
 """
 
-from app.ai.catalog import MUSCLE_TEXT, CatalogExercise, how_to_text, load_catalog
+from collections import Counter
+from dataclasses import dataclass
+
+from app.ai.catalog import MUSCLE_TEXT, CatalogExercise, find, how_to_text, load_catalog
 from app.ai.history import load_step
 from app.ai.retrieve import LEVEL_ORDER
 from app.ai.routine import DayProposal, ExerciseProposal, RoutineProposal, SetProposal
@@ -36,6 +39,7 @@ from app.ai.rules import (
 )
 from app.ai.splits import compatible_splits
 from app.enums import ExerciseKind, ExerciseRegion, Goal, Level, Muscle, RoutineSplit
+from app.models import SetEntry, WeekPlan
 from app.schemas import ManualDayIn, ManualExerciseIn
 
 MAX_MUSCLES_IN_TITLE = 3
@@ -257,3 +261,49 @@ def infer_split(routine: RoutineProposal, goal: Goal, level: Level) -> RoutineSp
         if not split_issues(routine, split):
             return split
     return None
+
+
+@dataclass
+class CopiedExercise:
+    item: ManualExerciseIn
+    done: list[SetEntry | None]  # lo realizado en cada serie planificada
+
+
+def _start_weight(planned: float | None, done: list[SetEntry | None]) -> float | None:
+    """Con qué peso arranca la semana siguiente: el que levantó en más series (si empatan, el mayor).
+    Si no registró ninguno, el planificado."""
+    lifted = Counter(float(e.weight_kg) for e in done if e is not None and e.weight_kg)
+    if not lifted:
+        return planned
+    return max(lifted, key=lambda kg: (lifted[kg], kg))
+
+
+def next_week_days(
+    week: WeekPlan, entries: dict[int, SetEntry], level: Level
+) -> list[list[CopiedExercise]]:
+    """La semana cerrada, copiada día por día para ajustarla (decisión 162): las series, repeticiones
+    y descansos planificados, con el peso que levantó de verdad. La app no sube ni baja nada sola."""
+    allowed = {c.id for c in selectable(level)}
+    days = []
+    for day in week.days:
+        copied: dict[str, CopiedExercise] = {}
+        for exercise in day.exercises:
+            found = find(exercise.exercise.name)
+            # Lo que ya no está en el catálogo no se puede guardar: queda afuera.
+            if found is None or found.id not in allowed or found.id in copied or not exercise.sets:
+                continue
+            first = exercise.sets[0]
+            done = [entries.get(s.id) for s in exercise.sets]
+            planned = None if first.target_weight_kg is None else float(first.target_weight_kg)
+            copied[found.id] = CopiedExercise(
+                ManualExerciseIn(
+                    catalog_id=found.id,
+                    sets=len(exercise.sets),
+                    amount=first.reps or first.duration_minutes or first.duration_seconds or 1,
+                    weight_kg=None if weight_step(found) is None else _start_weight(planned, done),
+                    rest_seconds=exercise.rest_seconds or 0,
+                ),
+                done,
+            )
+        days.append(list(copied.values()))
+    return days

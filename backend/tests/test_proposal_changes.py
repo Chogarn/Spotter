@@ -119,7 +119,7 @@ def test_la_primera_rutina_no_tiene_semana_anterior(api):
     semana_base(api)  # aunque exista una semana, una propuesta sin rutina no compara
 
     assert cambios(api, guardar_propuesta(api, rutina(), con_base=False)) == {
-        "has_base": False,
+        "has_base": False, "by_day": False,
         "base_week_number": None,
         "exercises": [],
         "removed": [],

@@ -14,7 +14,7 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.enums import ExerciseKind, LoadFeel, PainLevel, PlanStatus, ProposalKind, ProposalStatus
 from app.measurements import record
-from app.records import routines_with_pending_proposal, weeks_with_records
+from app.records import manual_routines, routines_with_pending_proposal, weeks_with_records
 from app.models import (
     ExerciseCompletion,
     PlanDay,
@@ -452,6 +452,7 @@ def get_week(
         split_type=week.routine.split_type,
         deletable=week_delete_block(db, user, week) is None,
         reopenable=reopen_block(db, user, week) is None,
+        manual=week.routine_id in manual_routines(db, user.id),
         days=[week_day_item(db, user, d) for d in week.days],
     )
 

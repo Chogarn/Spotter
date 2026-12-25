@@ -1,4 +1,5 @@
-"""Qué semanas y rutinas tienen algo registrado, y cuáles tienen una propuesta sin resolver.
+"""Qué semanas y rutinas tienen algo registrado, cuáles tienen una propuesta sin resolver y cuáles
+armó la persona.
 
 Lo comparten "Eliminar rutina" (decisión 149) y "Eliminar semana" (decisión 150): solo se elimina lo
 que no tiene nada registrado.
@@ -49,6 +50,24 @@ def weeks_with_records(db: Session, user: User) -> dict[int, int]:
 def routines_with_records(db: Session, user: User) -> set[int]:
     """Las rutinas del usuario que tienen algo registrado en alguna de sus semanas."""
     return set(weeks_with_records(db, user).values())
+
+
+def manual_routines(db: Session, user_id: int) -> set[int]:
+    """Las rutinas que armó la persona (decisión 162): la IA no propone sus semanas.
+
+    No hay una columna para esto: lo dice la propuesta aceptada con la que nació alguna de sus semanas.
+    """
+    return set(
+        db.scalars(
+            select(WeekPlan.routine_id)
+            .join(PlanProposal, PlanProposal.week_plan_id == WeekPlan.id)
+            .where(
+                PlanProposal.user_id == user_id,
+                PlanProposal.status == ProposalStatus.ACCEPTED,
+                PlanProposal.proposed_changes["manual"].as_boolean().is_(True),
+            )
+        )
+    )
 
 
 def routines_with_pending_proposal(db: Session, user: User) -> set[int]:

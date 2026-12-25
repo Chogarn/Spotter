@@ -197,11 +197,14 @@ class ManualDayIn(BaseModel):
 
 
 class ManualRoutineIn(BaseModel):
-    """La rutina nueva que armó la persona. Los días van en orden: Día 1, Día 2..."""
+    """La semana que armó la persona. Los días van en orden: Día 1, Día 2..."""
 
     goal: Goal
     level: Level
     days: list[ManualDayIn] = Field(min_length=3, max_length=6)
+    # Vacío: una rutina nueva. Con id: la semana siguiente de esa rutina propia (decisión 162), que
+    # conserva su objetivo y su nivel.
+    routine_id: int | None = None
 
 
 class CatalogExerciseOut(BaseModel):
@@ -268,6 +271,7 @@ class ProposalChangesOut(BaseModel):
     """Antes y después de una propuesta de semana nueva. `has_base` falso en la primera rutina."""
 
     has_base: bool
+    by_day: bool = False  # comparado día por día: en una rutina que armó la persona (decisión 162)
     base_week_number: int | None = None
     exercises: list[ExerciseChangeOut] = []
     removed: list[str] = []
@@ -290,11 +294,34 @@ class ProposalOut(BaseModel):
     # Con qué se armó: hace falta para seguir editándola.
     goal: Goal
     level: Level
-    # Solo al aceptar: qué quedó creado (la semana, su número y la rutina).
+    # Al aceptar: qué quedó creado (la semana, su número y la rutina). En una pendiente, `routine_id`
+    # es la rutina que continúa (vacío si es nueva).
     week_id: int | None = None
     week_number: int | None = None
     routine_id: int | None = None
     routine_name: str | None = None
+
+
+class NextWeekExerciseOut(BaseModel):
+    """Un ejercicio de la semana anterior, listo para ajustarlo en la siguiente (decisión 162)."""
+
+    catalog_id: str
+    sets: int
+    amount: int  # repeticiones, minutos o segundos: los planificados
+    weight_kg: float | None  # lo que levantó de verdad; si no lo registró, lo planificado
+    rest_seconds: int
+    # Lo que hizo en cada serie, en orden; vacío en las que no registró.
+    done: list["RealSetOut | None"]
+
+
+class NextWeekOut(BaseModel):
+    """El punto de partida de la semana siguiente de una rutina propia: la anterior, copiada."""
+
+    routine_id: int
+    goal: Goal
+    level: Level
+    week_number: int
+    days: list[list[NextWeekExerciseOut]]
 
 
 class WeekDayOut(BaseModel):
@@ -332,6 +359,8 @@ class RoutineSummaryOut(BaseModel):
     # Se puede eliminar solo si no tiene nada registrado ni una propuesta sin resolver (decisión 149).
     # Lo calcula el servidor: la pantalla solo muestra o esconde el botón.
     deletable: bool = False
+    # La armó la persona: su semana siguiente se copia y se ajusta, sin IA (decisión 162).
+    manual: bool = False
 
 
 class RoutineRenameIn(BaseModel):
@@ -550,6 +579,8 @@ class WeekDetailOut(BaseModel):
     # Se puede reabrir ahora mismo (decisiones 66 y 151): cerrada, la última de la rutina más
     # reciente, sin otra semana en curso ni propuesta sin revisar. Lo calcula el servidor.
     reopenable: bool = False
+    # La rutina la armó la persona (decisión 162): la semana siguiente no la propone la IA.
+    manual: bool = False
     days: list[WeekDayItemOut]
 
 

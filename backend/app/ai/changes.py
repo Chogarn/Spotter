@@ -2,7 +2,8 @@
 
 Compara lo **planificado** en la semana anterior de la rutina (la misma que leyó la IA) con lo que
 propone la IA, ejercicio por ejercicio y sin importar el día (por nombre normalizado). Si un
-ejercicio aparece en varios días, vale la primera vez. Se calcula al pedirlo; no se guarda.
+ejercicio aparece en varios días, vale la primera vez. En una rutina que armó la persona se compara
+día por día (decisión 162): ahí cada día puede llevar su peso. Se calcula al pedirlo; no se guarda.
 """
 
 from dataclasses import dataclass, field
@@ -74,21 +75,24 @@ def _measures(sets: list[SetShape]) -> list[tuple]:
     return [(s.reps, s.duration_minutes, s.duration_seconds) for s in sets]
 
 
-def compare(base: WeekPlan, routine: RoutineProposal) -> ProposalChanges:
-    before: dict[str, PlanExercise] = {}
-    order_before: list[str] = []
+def compare(base: WeekPlan, routine: RoutineProposal, by_day: bool = False) -> ProposalChanges:
+    def key_of(name: str, day_index: int) -> tuple[str, int]:
+        return normalize_name(name), day_index if by_day else 0
+
+    before: dict[tuple[str, int], PlanExercise] = {}
+    order_before: list[tuple[str, int]] = []
     for day in base.days:
         for exercise in day.exercises:
-            key = normalize_name(exercise.exercise.name)
+            key = key_of(exercise.exercise.name, day.day_index)
             if key not in before:
                 before[key] = exercise
                 order_before.append(key)
 
     changes: list[ExerciseChange] = []
-    seen: set[str] = set()
+    seen: set[tuple[str, int]] = set()
     for day_index, day in enumerate(routine.days, start=1):
         for proposed in day.exercises:
-            key = normalize_name(proposed.name)
+            key = key_of(proposed.name, day_index)
             if key in seen:
                 continue
             seen.add(key)
@@ -119,5 +123,9 @@ def compare(base: WeekPlan, routine: RoutineProposal) -> ProposalChanges:
                 change.status = "cambia"
             changes.append(change)
 
-    removed = [before[k].exercise.name for k in order_before if k not in seen]
+    removed = [
+        before[k].exercise.name + (f" · día {k[1]}" if by_day else "")
+        for k in order_before
+        if k not in seen
+    ]
     return ProposalChanges(base_week_id=base.id, exercises=changes, removed=removed)

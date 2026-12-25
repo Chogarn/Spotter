@@ -27,6 +27,7 @@ from app.db import get_db
 from app.deps import get_current_user
 from app.enums import Goal, Level, ProposalKind, ProposalStatus, RoutineSplit
 from app.models import PlanProposal, Routine, User
+from app.records import manual_routines
 from app.routines import create_routine
 from app.routers.weeks import current_routine_id, routine_weeks
 from app.schemas import (
@@ -59,6 +60,7 @@ def to_out(proposal: PlanProposal) -> ProposalOut:
         manual=changes.get("manual", False),
         goal=changes["goal"],
         level=changes["level"],
+        routine_id=changes.get("routine_id"),
     )
 
 
@@ -116,6 +118,12 @@ def generate(
             raise HTTPException(
                 status_code=409,
                 detail="Esa rutina ya terminó: solo se continúa la más reciente. Empezá una rutina nueva.",
+            )
+        if routine.id in manual_routines(db, user.id):
+            raise HTTPException(
+                status_code=409,
+                detail="Esta rutina la armaste vos: la semana siguiente también la armás vos. "
+                "Para que la arme la IA, empezá una rutina nueva.",
             )
         goal, level = routine.goal, routine.level  # el nivel queda fijo mientras sigue la rutina
     else:
@@ -199,27 +207,54 @@ def generate(
         ) from None
 
 
+def continued_manual_routine(db: Session, user: User, routine_id: int, days: int) -> Routine:
+    """La rutina propia que se continúa (decisión 162): la más reciente, armada por la persona y con
+    la misma cantidad de días que su última semana."""
+    routine = db.get(Routine, routine_id)
+    if routine is None or routine.user_id != user.id:
+        raise HTTPException(status_code=404, detail="No existe esa rutina")
+    if routine.id not in manual_routines(db, user.id):
+        raise HTTPException(status_code=409, detail="Esa rutina la arma la IA")
+    if routine.id != current_routine_id(db, user.id):
+        raise HTTPException(
+            status_code=409,
+            detail="Esa rutina ya terminó: solo se continúa la más reciente. Empezá una rutina nueva.",
+        )
+    last = last_closed_week(db, routine.id)
+    if last is not None and len(last.days) != days:
+        raise HTTPException(
+            status_code=422, detail=f"La semana siguiente lleva los mismos {len(last.days)} días que la anterior"
+        )
+    return routine
+
+
 @router.post("/manual", response_model=ProposalOut, status_code=201)
 def create_manual(
     data: ManualRoutineIn,
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> ProposalOut:
-    """La rutina que armó la persona (decisión 160). Sin IA: queda pendiente, como las demás, y se
+    """La semana que armó la persona: la primera de una rutina nueva (decisión 160) o la siguiente de
+    una rutina propia (decisión 162). Sin IA: queda pendiente, como las demás, y se
     escribe en el plan recién al aceptarla. Las reglas de entrenamiento avisan pero no bloquean."""
     if user.profile is None:
         raise HTTPException(status_code=409, detail="Completá tu perfil primero")
     if active_week(db, user.id) is not None:
         raise HTTPException(status_code=409, detail="Ya tenés una semana activa")
-    require_allowed_days(data.level, len(data.days))
+    goal, level = data.goal, data.level
+    if data.routine_id is not None:
+        plan_routine = continued_manual_routine(db, user, data.routine_id, len(data.days))
+        goal, level = plan_routine.goal, plan_routine.level
+    require_allowed_days(level, len(data.days))
     try:
-        routine = build_routine(data.days, data.level)
+        routine = build_routine(data.days, level)
     except ManualError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
     return to_out(
         save_proposal(
-            db, user, routine, manual_warnings(routine, data.goal, data.level), data.goal, data.level,
-            routine_id=None, days=len(data.days), split=infer_split(routine, data.goal, data.level),
+            db, user, routine, manual_warnings(routine, goal, level), goal, level,
+            routine_id=data.routine_id, days=len(data.days), split=infer_split(routine, goal, level),
+            kind=ProposalKind.GENERATE if data.routine_id is None else ProposalKind.WEEK_CLOSE,
             manual=True,
         )
     )
@@ -263,10 +298,14 @@ def get_changes(
     base = last_closed_week(db, routine_id) if routine_id is not None else None
     if base is None:
         return ProposalChangesOut(has_base=False)
-    changes = compare(base, RoutineProposal.model_validate(proposal.proposed_changes["routine"]))
+    by_day = proposal.proposed_changes.get("manual", False)
+    changes = compare(
+        base, RoutineProposal.model_validate(proposal.proposed_changes["routine"]), by_day=by_day
+    )
     number = [w.id for w in routine_weeks(db, routine_id)].index(base.id) + 1
     return ProposalChangesOut(
         has_base=True,
+        by_day=by_day,
         base_week_number=number,
         exercises=[
             ExerciseChangeOut(

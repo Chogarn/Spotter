@@ -184,17 +184,115 @@ def test_no_se_cambia_con_el_cambio_de_ejercicio_de_la_ia(api):
     assert api.post(f"/proposals/{pid}/swap", json=cambio).status_code == 409
 
 
-def test_la_semana_2_la_propone_la_ia_con_lo_realizado(api, entorno, monkeypatch):
+def aceptar(api, cuerpo):
+    pid = api.post("/proposals/manual", json=cuerpo).json()["id"]
+    return api.post(f"/proposals/{pid}/accept").json()
+
+
+def cerrar(api, semana):
+    assert api.post(f"/weeks/{semana}/close", json={}).status_code == 200
+
+
+def propia_cerrada(api):
+    """Una rutina propia aceptada y con su primera semana cerrada."""
     con_perfil(api)
-    pid = api.post("/proposals/manual", json=completa()).json()["id"]
+    aceptada = aceptar(api, completa())
+    cerrar(api, aceptada["week_id"])
+    return aceptada
+
+
+def como_pedido(copia, **cambios):
+    dias = [[{k: v for k, v in e.items() if k != "done"} for e in d] for d in copia["days"]]
+    return pedido(*dias, routine_id=copia["routine_id"], **cambios)
+
+
+def test_la_ia_no_propone_la_semana_de_una_rutina_propia(api, entorno, monkeypatch):
+    aceptada = propia_cerrada(api)
+    falso = usar_gemini(monkeypatch, rutina())
+
+    respuesta = api.post("/proposals/generate", json={"routine_id": aceptada["routine_id"], "days": 3})
+
+    assert respuesta.status_code == 409 and "la armaste vos" in respuesta.json()["detail"]
+    assert falso.prompts == [] and contar(api, AiCall) == 0
+    assert api.get("/routines").json()[0]["manual"] is True
+    assert api.get(f"/weeks/{aceptada['week_id']}").json()["manual"] is True
+
+
+def test_la_semana_siguiente_copia_la_anterior_con_el_peso_levantado(api):
+    con_perfil(api)
+    aceptada = aceptar(api, completa())
+    base = f"/weeks/{aceptada['week_id']}/days/1"
+    banca = api.get(base).json()["exercises"][0]
+    # Dos series con 22,5 y una con 25: arranca en el peso de más series, no en el máximo.
+    for serie, (reps, kilos) in zip(banca["sets"], [(12, 22.5), (12, 22.5), (8, 25)], strict=True):
+        guardada = api.put(f"{base}/sets/{serie['id']}", json={"reps": reps, "weight_kg": kilos})
+        assert guardada.status_code == 200
+    cerrar(api, aceptada["week_id"])
+
+    copia = api.get(f"/routines/{aceptada['routine_id']}/next-week").json()
+
+    assert (copia["week_number"], copia["goal"], copia["level"]) == (2, "masa", "principiante")
+    assert [[e["catalog_id"] for e in d] for d in copia["days"]] == [SEIS] * 3
+    dia1, dia2 = copia["days"][0][0], copia["days"][1][0]
+    assert (dia1["sets"], dia1["amount"], dia1["weight_kg"], dia1["rest_seconds"]) == (3, 10, 22.5, 90)
+    assert [(s["reps"], s["weight_kg"]) for s in dia1["done"]] == [(12, 22.5), (12, 22.5), (8, 25)]
+    # El Día 2 no se hizo: queda lo planificado.
+    assert dia2["weight_kg"] == 20 and dia2["done"] == [None] * 3
+    assert contar(api, PlanProposal) == 1  # pedir la copia no guarda nada
+
+
+def test_la_semana_2_queda_en_la_misma_rutina_y_sin_ia(api):
+    aceptada = propia_cerrada(api)
+    copia = api.get(f"/routines/{aceptada['routine_id']}/next-week").json()
+    # Solo cambia el Día 2: se compara día por día, no con la primera vez que aparece.
+    copia["days"][1][0]["weight_kg"] = 22.5
+    fuera = copia["days"][2].pop()
+
+    # El objetivo y el nivel son los de la rutina aunque se pidan otros.
+    creada = api.post("/proposals/manual", json=como_pedido(copia, goal="fuerza", level="avanzado")).json()
+
+    assert (creada["manual"], creada["kind"], creada["routine_id"]) == (True, "week_close", aceptada["routine_id"])
+    assert (creada["goal"], creada["level"]) == ("masa", "principiante")
+    cambios = api.get(f"/proposals/{creada['id']}/changes").json()
+    assert cambios["base_week_number"] == 1
+    distintos = [(c["day_index"], c["load"]) for c in cambios["exercises"] if c["status"] != "igual"]
+    assert cambios["by_day"] is True and distintos == [(2, "sube")]
+    assert cambios["removed"] == [f"{IDS[fuera['catalog_id']].name} · día 3"]
+    segunda = api.post(f"/proposals/{creada['id']}/accept").json()
+    assert (segunda["week_number"], segunda["routine_id"]) == (2, aceptada["routine_id"])
+    assert contar(api, Routine) == 1 and contar(api, AiCall) == 0
+
+    cerrar(api, segunda["week_id"])  # y sigue siendo propia en la semana 3
+    assert api.get(f"/routines/{aceptada['routine_id']}/next-week").json()["week_number"] == 3
+
+
+def test_no_se_puede_copiar_ni_continuar_lo_que_no_corresponde(api):
+    con_perfil(api)
+    aceptada = aceptar(api, completa())
+    ruta = f"/routines/{aceptada['routine_id']}/next-week"
+    assert api.get(ruta).status_code == 409  # la semana sigue activa
+    cerrar(api, aceptada["week_id"])
+    copia = api.get(ruta).json()
+
+    cuatro = como_pedido({**copia, "days": copia["days"] + copia["days"][:1]})
+    assert api.post("/proposals/manual", json=cuatro).status_code == 422
+    assert api.post("/proposals/manual", json=completa(routine_id=9999)).status_code == 404
+    assert api.get("/routines/9999/next-week").status_code == 404
+
+    otra = aceptar(api, completa())  # una rutina más nueva: la anterior terminó
+    cerrar(api, otra["week_id"])
+    assert api.get(ruta).status_code == 409
+    assert api.post("/proposals/manual", json=como_pedido(copia)).status_code == 409
+
+
+def test_una_rutina_de_la_ia_no_se_continua_a_mano(api, entorno, monkeypatch):
+    con_perfil(api)
+    usar_gemini(monkeypatch, rutina())
+    pid = api.post("/proposals/generate", json={"goal": "masa", "level": "principiante", "days": 3}).json()["id"]
     aceptada = api.post(f"/proposals/{pid}/accept").json()
-    assert api.post(f"/weeks/{aceptada['week_id']}/close", json={}).status_code == 200
-    falso = usar_gemini(monkeypatch, rutina(), rutina())
+    cerrar(api, aceptada["week_id"])
 
-    respuesta = api.post(
-        "/proposals/generate", json={"routine_id": aceptada["routine_id"], "days": 3}
-    )
-
-    assert respuesta.status_code == 201
-    assert respuesta.json()["manual"] is False
-    assert IDS["press_banca_mancuernas"].name in falso.prompts[0]
+    assert api.get("/routines").json()[0]["manual"] is False
+    assert api.get(f"/routines/{aceptada['routine_id']}/next-week").status_code == 409
+    pedida = completa(routine_id=aceptada["routine_id"])
+    assert api.post("/proposals/manual", json=pedida).status_code == 409

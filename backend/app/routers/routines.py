@@ -4,13 +4,17 @@ from sqlalchemy.orm import Session
 
 from app.db import get_db
 from app.deps import get_current_user
+from app.ai.history import last_closed_week
+from app.ai.manual import next_week_days
 from app.enums import ExerciseKind, PlanStatus
 from app.models import Exercise, PlanDay, Routine, SetEntry, User, WeekPlan, WorkoutSession
-from app.records import routines_with_pending_proposal, routines_with_records
-from app.routers.weeks import day_entries, week_day_states
+from app.records import manual_routines, routines_with_pending_proposal, routines_with_records
+from app.routers.weeks import current_routine_id, day_entries, real_out, week_day_states
 from app.schemas import (
     ExerciseHistoryOut,
     ExerciseWeekPointOut,
+    NextWeekExerciseOut,
+    NextWeekOut,
     RoutineDetailOut,
     RoutineExerciseOut,
     RoutineRenameIn,
@@ -22,11 +26,14 @@ router = APIRouter(prefix="/routines", tags=["routines"])
 
 
 def routine_summary(
-    db: Session, user: User, routine: Routine, undeletable: set[int] | None = None
+    db: Session, user: User, routine: Routine, undeletable: set[int] | None = None,
+    manual: set[int] | None = None,
 ) -> RoutineSummaryOut:
     weeks = routine.weeks  # de la más vieja a la más nueva
     if undeletable is None:
         undeletable = routines_with_records(db, user) | routines_with_pending_proposal(db, user)
+    if manual is None:
+        manual = manual_routines(db, user.id)
     return RoutineSummaryOut(
         id=routine.id,
         name=routine.name,
@@ -40,6 +47,7 @@ def routine_summary(
         created_at=routine.created_at.date(),
         last_week_day_states=week_day_states(db, user, weeks[-1]) if weeks else [],
         deletable=routine.id not in undeletable,
+        manual=routine.id in manual,
     )
 
 
@@ -61,7 +69,8 @@ def list_routines(
         .order_by(Routine.created_at.desc(), Routine.id.desc())
     )
     undeletable = routines_with_records(db, user) | routines_with_pending_proposal(db, user)
-    return [routine_summary(db, user, r, undeletable) for r in routines]
+    manual = manual_routines(db, user.id)
+    return [routine_summary(db, user, r, undeletable, manual) for r in routines]
 
 
 @router.get("/{routine_id}", response_model=RoutineDetailOut)
@@ -91,6 +100,40 @@ def get_routine(
         session_minutes=routine.session_minutes,
         split_type=routine.split_type,
         weeks=weeks[::-1],
+    )
+
+
+@router.get("/{routine_id}/next-week", response_model=NextWeekOut)
+def get_next_week(
+    routine_id: int, user: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> NextWeekOut:
+    """La última semana cerrada de una rutina propia, para copiarla y ajustarla (decisión 162). No
+    guarda nada ni llama a la IA: la semana nueva se manda después a `POST /proposals/manual`."""
+    routine = get_own_routine(db, user, routine_id)
+    if routine.id not in manual_routines(db, user.id):
+        raise HTTPException(status_code=409, detail="Esa rutina la arma la IA")
+    if routine.id != current_routine_id(db, user.id):
+        raise HTTPException(status_code=409, detail="Esa rutina ya terminó: solo se continúa la más reciente")
+    if any(w.status == PlanStatus.ACTIVE for w in routine.weeks):
+        raise HTTPException(status_code=409, detail="Ya tenés una semana activa")
+    week = last_closed_week(db, routine.id)
+    if week is None:
+        raise HTTPException(status_code=409, detail="La rutina todavía no tiene una semana cerrada")
+    entries = {k: e for day in week.days for k, e in day_entries(db, day).items()}
+    return NextWeekOut(
+        routine_id=routine.id,
+        goal=routine.goal,
+        level=routine.level,
+        week_number=len(routine.weeks) + 1,
+        days=[
+            [
+                NextWeekExerciseOut(
+                    **c.item.model_dump(), done=[None if e is None else real_out(e) for e in c.done]
+                )
+                for c in day
+            ]
+            for day in next_week_days(week, entries, routine.level)
+        ],
     )
 
 
