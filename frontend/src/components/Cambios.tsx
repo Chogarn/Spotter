@@ -12,6 +12,11 @@ export function claveEjercicio(nombre: string): string {
   return nombre.normalize("NFKD").replace(/\p{Diacritic}/gu, "").replace(/\s+/g, " ").trim().toLowerCase();
 }
 
+// Para buscar el cambio de una tarjeta: por ejercicio, o por ejercicio y día si se comparó día por día.
+export function claveCambio(nombre: string, dia: number, porDia: boolean): string {
+  return porDia ? `${dia}:${claveEjercicio(nombre)}` : claveEjercicio(nombre);
+}
+
 function resumenDe(kind: ExerciseItem["kind"], sets: SetItem[]): string {
   return summarize({ name: "", kind, rest_seconds: null, execution_notes: null, reason: null, sets });
 }
@@ -56,17 +61,18 @@ export function ListaCambios({
   const descanso = cambios.exercises.filter((c) => c.rest_changed);
   const nuevos = cambios.exercises.filter((c) => c.status === "nuevo");
   const iguales = cambios.exercises.filter((c) => c.status === "igual").length;
+  const clave = (c: CambioEjercicio) => claveCambio(c.name, c.day_index, cambios.by_day);
   const kind = (c: CambioEjercicio) => tipos[claveEjercicio(c.name)] ?? "strength";
   const nada = !carga.length && !series.length && !descanso.length && !nuevos.length && !cambios.removed.length;
 
   return (
     <div className="grid gap-2.5">
       <p className="m-0 text-sm text-muted-foreground">Comparado con lo planificado en la semana {cambios.base_week_number}.</p>
-      {nada && <p className="m-0">La IA mantuvo la semana tal cual.</p>}
+      {nada && <p className="m-0">La semana queda igual que la anterior.</p>}
       {carga.length > 0 && (
         <Grupo titulo="Cambia la carga">
           {carga.map((c) => (
-            <Fila key={c.name} nombre={c.name}>
+            <Fila key={clave(c)} nombre={cambios.by_day ? `${c.name} · día ${c.day_index}` : c.name}>
               {kg(mayorPeso(c.sets_before) ?? 0)} → <b className="text-disco-azul">{kg(mayorPeso(c.sets_after) ?? 0)}</b>
             </Fila>
           ))}
@@ -75,7 +81,7 @@ export function ListaCambios({
       {series.length > 0 && (
         <Grupo titulo="Cambian series o repeticiones">
           {series.map((c) => (
-            <Fila key={c.name} nombre={c.name}>
+            <Fila key={clave(c)} nombre={cambios.by_day ? `${c.name} · día ${c.day_index}` : c.name}>
               {resumenDe(kind(c), c.sets_before)} → <b>{resumenDe(kind(c), c.sets_after)}</b>
             </Fila>
           ))}
@@ -84,7 +90,7 @@ export function ListaCambios({
       {descanso.length > 0 && (
         <Grupo titulo="Cambia el descanso">
           {descanso.map((c) => (
-            <Fila key={c.name} nombre={c.name}>
+            <Fila key={clave(c)} nombre={cambios.by_day ? `${c.name} · día ${c.day_index}` : c.name}>
               {c.rest_before === null ? "sin descanso" : restText(c.rest_before)} →{" "}
               <b>{c.rest_after === null ? "sin descanso" : restText(c.rest_after)}</b>
             </Fila>
@@ -94,7 +100,7 @@ export function ListaCambios({
       {(nuevos.length > 0 || cambios.removed.length > 0) && (
         <Grupo titulo="Entran y salen">
           {nuevos.map((c) => (
-            <Fila key={c.name} nombre={c.name}>
+            <Fila key={clave(c)} nombre={c.name}>
               <span className="text-disco-azul">entra · día {c.day_index}</span>
             </Fila>
           ))}

@@ -97,7 +97,7 @@ export default function Inicio() {
                     completado" del último día ya se vio en el modo entrenar. */}
                 <Festejo />
                 <h2 className="mt-0 mb-4 text-4xl">Semana completada</h2>
-                <CerrarSemana weekId={semana.id} pendientes={[]} destacado onCerrada={() => setRecarga((n) => n + 1)} />
+                <CerrarSemana weekId={semana.id} propia={semana.manual} pendientes={[]} destacado onCerrada={() => setRecarga((n) => n + 1)} />
               </>
             ) : (
               <>

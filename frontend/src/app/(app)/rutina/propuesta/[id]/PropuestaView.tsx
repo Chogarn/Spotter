@@ -7,7 +7,7 @@ import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
 
 import { readError, type Proposal, type ProposalChanges, apiFetch } from "@/lib/api";
-import { claveEjercicio, ListaCambios } from "@/components/Cambios";
+import { claveCambio, claveEjercicio, ListaCambios } from "@/components/Cambios";
 import { Disco, estadoDia } from "@/components/Disco";
 import { CambiarEjercicio } from "@/components/CambiarEjercicio";
 import { ExerciseRow } from "@/components/ExerciseRow";
@@ -168,7 +168,7 @@ export default function PropuestaView({
   const { days, summary } = propuesta.routine;
   const dia = days[diaActual] ?? days[0];
   const conBase = cambios?.has_base ? cambios : null;
-  const cambioPorClave = new Map(conBase?.exercises.map((c) => [claveEjercicio(c.name), c]) ?? []);
+  const cambioPorClave = new Map(conBase?.exercises.map((c) => [claveCambio(c.name, c.day_index, conBase.by_day), c]) ?? []);
   const totalCambios = conBase
     ? conBase.exercises.filter((c) => c.status !== "igual").length + conBase.removed.length
     : 0;
@@ -177,16 +177,16 @@ export default function PropuestaView({
   // subidas de peso) siguen guardados en la propuesta, pero no se muestran. El resumen y las notas
   // de la IA van arriba de la semana. La excepción es la rutina que armó la persona (decisión 160):
   // ahí los avisos le dicen qué le falta.
-  const pestanas: (typeof pestana)[] = conBase
-    ? ["semana", "cambios"]
-    : propuesta.manual && propuesta.warnings.length > 0
-      ? ["semana", "avisos"]
-      : ["semana"];
+  const pestanas: (typeof pestana)[] = [
+    "semana",
+    ...(conBase ? (["cambios"] as const) : []),
+    ...(propuesta.manual && propuesta.warnings.length > 0 ? (["avisos"] as const) : []),
+  ];
 
   // Vuelve a la pantalla de armar, que la trae de esta propuesta. Navegación completa, como al llegar.
   function seguirEditando() {
     // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
-    window.location.assign("/rutina/armar");
+    window.location.assign(`/rutina/armar${propuesta?.routine_id ? `?continuar=${propuesta.routine_id}` : ""}`);
   }
 
   function irADia(i: number) {
@@ -201,7 +201,7 @@ export default function PropuestaView({
         aros="amarillo"
         volver={{ href: "/" }}
         arriba={propuesta.manual && <p className="m-0 mb-1 text-sm text-primary-foreground/70">La armaste vos</p>}
-        titulo={propuesta.manual ? "Tu semana 1" : propuesta.split ? SPLIT_LABELS[propuesta.split] : "Rutina"}
+        titulo={propuesta.manual ? `Tu semana ${(conBase?.base_week_number ?? 0) + 1}` : propuesta.split ? SPLIT_LABELS[propuesta.split] : "Rutina"}
         subtitulo={
           <div className="flex flex-wrap gap-2">
             {[
@@ -217,7 +217,7 @@ export default function PropuestaView({
       />
       <div style={{ ...contenedor, width: "100%", paddingTop: "1.25rem" }}>
 
-      {/* Pestañas: en una semana nueva, los cambios; en la rutina propia, los avisos. */}
+      {/* Pestañas: en una semana nueva, los cambios; en la que armó la persona, los avisos. */}
       {pestanas.length > 1 && (
       <div role="tablist" aria-label="Propuesta" className="my-3 flex rounded-full bg-muted p-1">
         {pestanas.map((p) => (
@@ -301,7 +301,7 @@ export default function PropuestaView({
                 exercise={e}
                 abierta={abierta === j}
                 onAlternar={() => setAbierta((a) => (a === j ? null : j))}
-                cambio={cambioPorClave.get(claveEjercicio(e.name))}
+                cambio={cambioPorClave.get(claveCambio(e.name, diaActual + 1, conBase?.by_day ?? false))}
                 // La propia se cambia con "Seguir editando".
                 onCambiar={propuesta.manual ? undefined : () => setCambiando(e.name)}
               />

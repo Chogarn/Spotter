@@ -18,7 +18,9 @@ import { Button } from "@/components/ui/button";
 import { apiFetch, readError, type Proposal } from "@/lib/api";
 import {
   borrarBorrador,
+  type Continuacion,
   desdePropuesta,
+  desdeSemana,
   type EjercicioCatalogo,
   guardarBorrador,
   type ItemArmado,
@@ -27,9 +29,15 @@ import {
   MUSCULO,
   pedirUsuario,
   type RutinaArmada,
+  type SemanaSiguiente,
+  textoHecho,
 } from "@/lib/armar";
 import { goalText, restText } from "@/lib/format";
 import { cn } from "cn";
+
+function continuacion(semana: SemanaSiguiente | null): Continuacion | null {
+  return semana && { rutina: semana.routine_id, semana: semana.week_number };
+}
 
 function resumen(ejercicio: EjercicioCatalogo, item: ItemArmado): string {
   const unidad = { strength: "", isometric: " s", cardio: " min" }[ejercicio.kind];
@@ -44,11 +52,19 @@ async function pedirCatalogo(nivel: string): Promise<EjercicioCatalogo[]> {
   return res.json();
 }
 
-async function propuestaPropiaPendiente(): Promise<Proposal | null> {
+// La semana anterior de una rutina propia, para ajustarla (decisión 162).
+async function pedirSemana(rutina: number): Promise<SemanaSiguiente> {
+  const res = await apiFetch(`/routines/${rutina}/next-week`);
+  if (!res.ok) throw new Error(await readError(res));
+  return res.json();
+}
+
+// La propuesta propia sin aceptar: la de esa rutina, o la de una rutina nueva si no se continúa ninguna.
+async function propuestaPropiaPendiente(rutina: number | null): Promise<Proposal | null> {
   const res = await apiFetch(`/proposals/pending`);
   if (!res.ok) return null;
   const propuesta: Proposal = await res.json();
-  return propuesta.manual ? propuesta : null;
+  return propuesta.manual && (propuesta.routine_id ?? null) === rutina ? propuesta : null;
 }
 
 // "Armarla yo" (decisión 160): la persona elige los ejercicios de cada día. Retoma el borrador de
@@ -58,6 +74,8 @@ export default function ArmarPage() {
   const [usuario, setUsuario] = useState<number | null>(null);
   const [rutina, setRutina] = useState<RutinaArmada | null>(null);
   const [catalogo, setCatalogo] = useState<EjercicioCatalogo[]>([]);
+  // Solo en la semana siguiente de una rutina propia: la anterior, con lo que hizo.
+  const [anterior, setAnterior] = useState<SemanaSiguiente | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
   const [diaActual, setDiaActual] = useState(0);
@@ -72,8 +90,11 @@ export default function ArmarPage() {
     let vigente = true;
     async function cargar() {
       const id = await pedirUsuario();
-      let armada = leerBorrador(id);
-      const pendiente = armada ? null : await propuestaPropiaPendiente();
+      const rutinaId = Number(new URLSearchParams(window.location.search).get("continuar")) || null;
+      const semana = rutinaId === null ? null : await pedirSemana(rutinaId);
+      let armada = leerBorrador(id, continuacion(semana));
+      const pendiente = armada ? null : await propuestaPropiaPendiente(rutinaId);
+      if (!armada && !pendiente && semana) armada = desdeSemana(semana);
       const nivel = armada?.level ?? pendiente?.level;
       const ejercicios = nivel ? await pedirCatalogo(nivel) : [];
       if (pendiente) armada = desdePropuesta(pendiente, ejercicios);
@@ -81,6 +102,7 @@ export default function ArmarPage() {
       // Un ejercicio que ya no está en el catálogo no se puede guardar: se saca del borrador.
       const ids = new Set(ejercicios.map((e) => e.id));
       setUsuario(id);
+      setAnterior(semana);
       setCatalogo(ejercicios);
       setRutina(armada && { ...armada, dias: armada.dias.map((d) => d.filter((e) => ids.has(e.id))) });
       setDiaActual((d) => Math.min(d, (armada?.dias.length ?? 1) - 1));
@@ -108,6 +130,8 @@ export default function ArmarPage() {
   }
 
   const { dias } = rutina;
+  const continua = continuacion(anterior);
+  const hechoAntes = new Map(anterior?.days[diaActual]?.map((e) => [e.catalog_id, e.done]));
   const dia = dias[diaActual];
   const porId = new Map(catalogo.map((c) => [c.id, c]));
   const musculos = [...new Set(dia.map((e) => MUSCULO[porId.get(e.id)?.primary_muscle ?? ""]).filter(Boolean))];
@@ -118,7 +142,7 @@ export default function ArmarPage() {
     if (!rutina || usuario === null) return;
     const armada = { ...rutina, dias: dias.map((d, i) => (i === diaActual ? nuevo : d)) };
     setRutina(armada);
-    guardarBorrador(usuario, armada);
+    guardarBorrador(usuario, armada, continua);
     setError("");
   }
 
@@ -150,6 +174,7 @@ export default function ArmarPage() {
         body: JSON.stringify({
           goal: rutina.goal,
           level: rutina.level,
+          ...(continua ? { routine_id: continua.rutina } : {}),
           days: dias.map((d) => ({
             exercises: d.map((e) => ({
               catalog_id: e.id,
@@ -164,7 +189,7 @@ export default function ArmarPage() {
       if (res.ok) {
         const propuesta: Proposal = await res.json();
         // Desde acá la guarda el servidor: "Seguir editando" la trae de la propuesta.
-        borrarBorrador(usuario);
+        borrarBorrador(usuario, continua);
         // Navegación completa, como al generar con la IA (en producción el router a veces no la abría).
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
         window.location.assign(`/rutina/propuesta/${propuesta.id}`);
@@ -182,12 +207,12 @@ export default function ArmarPage() {
     if (usuario === null) return;
     setDescartando(false);
     try {
-      const pendiente = await propuestaPropiaPendiente();
+      const pendiente = await propuestaPropiaPendiente(continua?.rutina ?? null);
       if (pendiente) {
         const res = await apiFetch(`/proposals/${pendiente.id}/discard`, { method: "POST" });
         if (!res.ok) throw new Error(await readError(res));
       }
-      borrarBorrador(usuario);
+      borrarBorrador(usuario, continua);
       router.push("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo conectar con el servidor");
@@ -199,7 +224,7 @@ export default function ArmarPage() {
       <Franja
         aros="amarillo"
         volver={{ href: "/" }}
-        titulo="Armá tu rutina"
+        titulo={anterior ? `Armá la semana ${anterior.week_number}` : "Armá tu rutina"}
         subtitulo={`${goalText[rutina.goal] ?? rutina.goal} · ${rutina.level} · ${dias.length} días`}
         compacta
       />
@@ -252,6 +277,11 @@ export default function ArmarPage() {
                     {ejercicio.kind !== "cardio" && (
                       <span className="block text-sm text-muted-foreground">descanso {restText(item.rest)}</span>
                     )}
+                    {hechoAntes.has(item.id) && (
+                      <span className="block text-sm text-muted-foreground">
+                        Semana pasada: {textoHecho(hechoAntes.get(item.id) ?? [])}
+                      </span>
+                    )}
                   </div>
                   <InfoEjercicio nombre={ejercicio.name} comoHacerlo={ejercicio.how_to} porQue={null} />
                 </div>
@@ -295,7 +325,7 @@ export default function ArmarPage() {
           onClick={() => setDescartando(true)}
           className="mx-auto mt-4 block rounded-full px-4 py-2 text-sm font-medium text-destructive outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          Descartar rutina
+          {anterior ? "Descartar semana" : "Descartar rutina"}
         </button>
         {error && <ErrorMessage>{error}</ErrorMessage>}
       </div>
@@ -304,7 +334,7 @@ export default function ArmarPage() {
       <div className="fixed inset-x-0 bottom-[calc(var(--alto-barra)+1px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card">
         <div className="mx-auto max-w-xl px-4 pt-3 pb-8">
           <Button size="xl" type="button" className="w-full" onClick={revisar} disabled={ocupado}>
-            {ocupado ? "Guardando…" : "Revisar rutina"}
+            {ocupado ? "Guardando…" : anterior ? "Revisar semana" : "Revisar rutina"}
           </Button>
         </div>
       </div>
@@ -334,8 +364,12 @@ export default function ArmarPage() {
       )}
       <Confirmar
         abierto={descartando}
-        titulo="¿Descartar esta rutina?"
-        texto="Se borra todo lo que armaste. No cambia tus otras rutinas ni tu progreso."
+        titulo={anterior ? "¿Descartar esta semana?" : "¿Descartar esta rutina?"}
+        texto={
+          anterior
+            ? "Se borra lo que cambiaste. Tu rutina y las semanas anteriores quedan igual."
+            : "Se borra todo lo que armaste. No cambia tus otras rutinas ni tu progreso."
+        }
         accion="Descartar"
         onConfirmar={descartar}
         onCancelar={() => setDescartando(false)}

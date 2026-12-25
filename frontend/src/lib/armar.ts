@@ -1,7 +1,8 @@
 import { apiFetch, type Proposal, type SessionUser } from "@/lib/api";
 
 // La rutina que arma la persona (decisión 160). Mientras la arma vive en un borrador de este
-// aparato, uno por usuario; al revisarla se guarda en el servidor como una propuesta.
+// aparato, uno por usuario; al revisarla se guarda en el servidor como una propuesta. La semana
+// siguiente es la anterior copiada para ajustarla (decisión 162), con su propio borrador.
 
 export type EjercicioCatalogo = {
   id: string;
@@ -24,6 +25,56 @@ export type ItemArmado = {
 };
 
 export type RutinaArmada = { goal: string; level: string; dias: ItemArmado[][] };
+
+type SerieHecha = {
+  reps: number | null;
+  duration_minutes: number | null;
+  duration_seconds: number | null;
+  weight_kg: number | null;
+} | null;
+
+// `GET /routines/{id}/next-week`: la semana anterior de una rutina propia, lista para ajustarla.
+export type SemanaSiguiente = {
+  routine_id: number;
+  goal: string;
+  level: string;
+  week_number: number;
+  days: {
+    catalog_id: string;
+    sets: number;
+    amount: number;
+    weight_kg: number | null;
+    rest_seconds: number;
+    done: SerieHecha[];
+  }[][];
+};
+
+export function desdeSemana(semana: SemanaSiguiente): RutinaArmada {
+  return {
+    goal: semana.goal,
+    level: semana.level,
+    dias: semana.days.map((d) =>
+      d.map((e) => ({ id: e.catalog_id, sets: e.sets, amount: e.amount, weight: e.weight_kg, rest: e.rest_seconds })),
+    ),
+  };
+}
+
+// Lo que hizo la semana pasada en un ejercicio, en una línea: "3 × 12 · 22,5 kg", o serie por serie
+// si no fueron iguales ("12, 12, 8 · 20 kg" o "12 × 22,5 kg, 8 × 25 kg").
+export function textoHecho(done: SerieHecha[]): string {
+  const hechas = done.filter((s) => s !== null);
+  if (!hechas.length) return "no lo hiciste";
+  const medida = (s: NonNullable<SerieHecha>) =>
+    s.reps !== null ? `${s.reps}` : s.duration_minutes !== null ? `${s.duration_minutes} min` : `${s.duration_seconds} s`;
+  const kilos = (s: NonNullable<SerieHecha>) => (s.weight_kg ? `${s.weight_kg.toLocaleString("es-AR")} kg` : "");
+  const medidas = hechas.map(medida);
+  const mismoPeso = new Set(hechas.map(kilos)).size === 1;
+  if (!mismoPeso) return hechas.map((s) => [medida(s), kilos(s)].filter(Boolean).join(" × ")).join(", ");
+  const cardioSolo = hechas.length === 1 && hechas[0].duration_minutes !== null;
+  const iguales = cardioSolo ? medidas[0] : `${hechas.length} × ${medidas[0]}`;
+  const series = new Set(medidas).size > 1 ? medidas.join(", ") : iguales;
+  return [series, kilos(hechas[0])].filter(Boolean).join(" · ");
+}
 
 export const MAX_EJERCICIOS_POR_DIA = 12;
 
@@ -76,11 +127,16 @@ export function itemInicial(ejercicio: EjercicioCatalogo, objetivo: string): Ite
 }
 
 const VIGENCIA_MS = 7 * 24 * 60 * 60 * 1000;
-const clave = (usuario: number) => `spotter:rutina-borrador:${usuario}`;
+// Cada semana siguiente tiene su borrador: no pisa el de una rutina nueva ni sirve para otra semana.
+export type Continuacion = { rutina: number; semana: number };
+const clave = (usuario: number, continua?: Continuacion | null) =>
+  continua
+    ? `spotter:semana-borrador:${usuario}:${continua.rutina}:${continua.semana}`
+    : `spotter:rutina-borrador:${usuario}`;
 
-export function leerBorrador(usuario: number): RutinaArmada | null {
+export function leerBorrador(usuario: number, continua?: Continuacion | null): RutinaArmada | null {
   try {
-    const b = JSON.parse(window.localStorage.getItem(clave(usuario)) ?? "null");
+    const b = JSON.parse(window.localStorage.getItem(clave(usuario, continua)) ?? "null");
     const numero = (x: unknown) => typeof x === "number" && Number.isFinite(x);
     const valido =
       b?.v === 1 &&
@@ -108,17 +164,17 @@ export function leerBorrador(usuario: number): RutinaArmada | null {
   }
 }
 
-export function guardarBorrador(usuario: number, rutina: RutinaArmada) {
+export function guardarBorrador(usuario: number, rutina: RutinaArmada, continua?: Continuacion | null) {
   try {
-    window.localStorage.setItem(clave(usuario), JSON.stringify({ v: 1, t: Date.now(), ...rutina }));
+    window.localStorage.setItem(clave(usuario, continua), JSON.stringify({ v: 1, t: Date.now(), ...rutina }));
   } catch {
     // Sin almacenamiento se puede seguir: solo no queda guardada al salir.
   }
 }
 
-export function borrarBorrador(usuario: number) {
+export function borrarBorrador(usuario: number, continua?: Continuacion | null) {
   try {
-    window.localStorage.removeItem(clave(usuario));
+    window.localStorage.removeItem(clave(usuario, continua));
   } catch {}
 }
 

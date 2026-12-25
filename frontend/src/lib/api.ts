@@ -74,7 +74,8 @@ export type Proposal = {
   manual: boolean; // la armó la persona, no la IA (decisión 160)
   goal: string;
   level: string;
-  // Solo al aceptar: qué quedó creado (la semana, su número y la rutina).
+  // Al aceptar: qué quedó creado (la semana, su número y la rutina). En una pendiente, `routine_id` es
+  // la rutina que continúa (vacío si es nueva).
   week_id?: number | null;
   week_number?: number | null;
   routine_id?: number | null;
@@ -84,6 +85,7 @@ export type Proposal = {
 // Antes y después de una propuesta de semana nueva (#49). `has_base` falso en la primera rutina.
 export type ProposalChanges = {
   has_base: boolean;
+  by_day: boolean; // comparado día por día: en una rutina que armó la persona (decisión 162)
   base_week_number: number | null;
   exercises: {
     name: string;
@@ -131,6 +133,7 @@ export type Routine = {
   created_at: string; // cuándo se creó la rutina, "2026-10-26"
   last_week_day_states: DayState[]; // los días de la semana más nueva, en orden
   deletable: boolean; // sin registros ni propuesta sin resolver: se puede eliminar (decisión 149)
+  manual: boolean; // la armó la persona: la semana siguiente se copia y se ajusta, sin IA (decisión 162)
 };
 
 export type RoutineDetail = {
@@ -288,6 +291,7 @@ export type WeekDetail = {
   split_type: "full_body" | "upper_lower" | "ppl" | null;
   deletable: boolean; // última semana sin registros y no la única: se puede eliminar (decisión 150)
   reopenable: boolean; // cerrada, la última de la rutina más reciente y sin otra en curso: se puede reabrir (decisión 151)
+  manual: boolean; // de una rutina que armó la persona: la semana siguiente no la propone la IA (decisión 162)
   days: {
     day_index: number;
     title: string;

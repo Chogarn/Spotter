@@ -103,9 +103,11 @@ function SemanaActiva({
           <>
             <h2 className="m-0 text-4xl">Completaste los {semana.days.length} días</h2>
             <p className="mt-1 mb-4 text-muted-foreground">
-              Cerrá la semana para que la IA arme la siguiente con lo que hiciste.
+              {semana.manual
+                ? "Cerrá la semana para armar la siguiente a partir de esta."
+                : "Cerrá la semana para que la IA arme la siguiente con lo que hiciste."}
             </p>
-            <CerrarSemana weekId={semana.id} pendientes={[]} destacado onCerrada={onCerrada} />
+            <CerrarSemana weekId={semana.id} propia={semana.manual} pendientes={[]} destacado onCerrada={onCerrada} />
           </>
         )}
       </section>
@@ -133,6 +135,7 @@ function SemanaActiva({
         <div className="mt-6">
           <CerrarSemana
             weekId={semana.id}
+            propia={semana.manual}
             pendientes={pendientes.map((d) => d.day_index)}
             onCerrada={onCerrada}
           />

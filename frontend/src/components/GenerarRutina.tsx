@@ -74,7 +74,8 @@ const SPLIT_ETIQUETAS: Record<Split, { titulo: string; detalle: string }> = {
 const PARA_QUE: Partial<Record<Paso, string>> = {
   eleccion:
     "Si continuás, la IA mira tu última semana (lo que hiciste contra lo que tocaba) y ajusta pesos y series. Si empezás una nueva, elegís si la arma ella o vos.",
-  camino: "Después de la primera semana, la IA te propone las siguientes según lo que hiciste.",
+  camino:
+    "Si la arma la IA, también te propone las semanas siguientes según lo que hiciste. Si la armás vos, las siguientes las ajustás vos.",
   objetivo: "Define cuánta fuerza y cuánto cardio lleva tu rutina, y con cuántas series y repeticiones.",
   nivel: "Define qué ejercicios puede elegir la IA: nunca uno de un nivel más alto que el tuyo.",
   dias: "La IA arma exactamente esos días y reparte las series para que cada grupo grande se entrene al menos dos veces por semana.",
@@ -350,7 +351,11 @@ export function GenerarRutina({
       if (!res.ok) throw new Error(await readError(res));
       // Solo se continúa la rutina más reciente (la lista viene de la más nueva a la más vieja): las
       // anteriores terminaron y el servidor las rechaza.
-      const lista: Routine[] = (await res.json()).filter((r: Routine) => r.week_count > 0).slice(0, 1);
+      // La que armó la persona tampoco se continúa acá: su semana siguiente no lleva IA (decisión 162).
+      const lista: Routine[] = (await res.json())
+        .filter((r: Routine) => r.week_count > 0)
+        .slice(0, 1)
+        .filter((r: Routine) => !r.manual);
       if (continuar !== undefined) {
         const rutina = lista.find((r) => r.id === continuar);
         if (!rutina) throw new Error("No se encontró la rutina para continuar");

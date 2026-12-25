@@ -25,12 +25,14 @@ import { cn } from "cn";
 export function CerrarSemana({
   weekId,
   pendientes,
+  propia,
   destacado = false,
   grande = false,
   onCerrada,
 }: {
   weekId: number;
   pendientes: number[];
+  propia: boolean; // de una rutina que armó la persona: la siguiente no la arma la IA (decisión 162)
   destacado?: boolean;
   // `grande`: el botón destacado del tamaño de los demás de su pantalla (el festejo de la semana).
   grande?: boolean;
@@ -96,7 +98,9 @@ export function CerrarSemana({
             )}
             <AlertDialogDescription>
               {faltan === 0 && "Completaste todos los días. "}
-              La IA arma la semana siguiente con lo que hiciste. No se puede deshacer.
+              {propia
+                ? "Después armás la siguiente a partir de esta."
+                : "La IA arma la semana siguiente con lo que hiciste. No se puede deshacer."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="border-t border-border pt-3">
@@ -105,7 +109,7 @@ export function CerrarSemana({
               id="comentario"
               rows={3}
               maxLength={1000}
-              placeholder="Contale a la IA si algo te costó, te sobró o te dolió"
+              placeholder={`${propia ? "Anotá" : "Contale a la IA"} si algo te costó, te sobró o te dolió`}
               value={comentario}
               disabled={cerrando}
               onChange={(e) => setComentario(e.target.value)}
