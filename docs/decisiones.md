@@ -9,8 +9,8 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 
 **Por tema** (los números son las decisiones)
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160, 162.
-- **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132.
-- **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
+- **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132, 163.
+- **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146, 163.
 - **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147, 159.
@@ -703,6 +703,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Ojo:** el prompt nuevo **no se probó con Gemini real**. Respaldo previo en `backups/antes-unificar-objetivos-2026-10-26.sql`. Probado con tests del backend (597 pasan); la pantalla no se vio.
 
 ### 101. R36 la calcula el código y la estructura del día es un aviso
+*Ampliada por la decisión 163: el código ya no sugiere el peso, lo pone.*
 - **Fecha:** 2026-10-26
 - **Decisión:** (1) **R36 (bajar un escalón):** el escalón se resta del peso **planificado** (no del levantado) y, si lo levantado ya fue más bajo, se usa lo levantado. En las pruebas con Gemini real no lo cumplió dos veces (puso 45 en vez de 47,5 y 50 en vez de 54), así que **el código calcula el peso sugerido** de los ejercicios en "no llegó" (`suggested_drop` en `ai/history.py`: el planificado menos el escalón del equipo, o lo levantado, el menor de los dos; barra y mancuernas 2,5 kg, pesas rusas 4, poleas 5, máquinas 2,5 si el nombre incluye prensa, hack o Smith y 5 en el resto) y se lo escribe a Gemini; Gemini sigue decidiendo si el comentario cuenta fatiga. Con eso bajó bien las 2 veces que se probó. (2) **Estructura del día:** que un día no trabaje justo los grupos de su foco en torso/pierna, PPL o cuerpo completo (por ejemplo, un día de torso sin hombros como músculo principal) **deja de rechazar la generación**: se pide la rutina de nuevo una vez y, si sigue igual, se acepta con el aviso "Split" en la pestaña Avisos, como el reparto de series. Sigue siendo error el split incompatible con los días o el nivel. El prompt de torso/pierna pide los tres grupos de cada día.
 - **Origen:** tuya (2026-10-26): "hacer las correcciones que tengas que hacer; si creés que tenés que relajarlo, y probá". Cumple lo que ya decían la decisión 91 y `CLAUDE.md` ("reintenta una vez y después muestra los avisos"): el código era más estricto que lo decidido.
@@ -1224,7 +1225,27 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** que la IA respete los ejercicios elegidos y agregue lo que falta; repetir la semana igual con un toque; armarla de cero cada semana.
 - **Decidió la IA sin preguntarte:** si levantó pesos distintos en las series, arranca en el que usó en más series (si empatan, el mayor); el peso se mira día por día (si la banca del Día 3 no se hizo, ahí queda la planificada, aunque el Día 1 se haya levantado más); un ejercicio que ya no está en el catálogo no se copia; el borrador de la semana es aparte del de una rutina nueva; la vista previa suma la pestaña "Cambios", comparada día por día (en las de la IA vale la primera vez que aparece el ejercicio); en una rutina manual, "Cerrar semana" ya no nombra a la IA.
 - **Cómo funciona:** `GET /routines/{id}/next-week` copia la semana (`next_week_days` en `ai/manual.py`) y `POST /proposals/manual` acepta `routine_id`. Sin migración: `manual_routines` (`records.py`) reconoce la rutina por la propuesta aceptada con la que nació. `GET /routines` y `GET /weeks/{id}` traen `manual`.
-- **Ojo:** los errores de peso vistos en esa prueba (no subir un ejercicio superado, bajar el remo en un solo día) podrían pasar también en las rutinas de la IA. Queda por revisar.
+- **Ojo:** los errores de peso vistos en esa prueba se revisaron en las rutinas de la IA (decisión 163). Aclaración: ese usuario de prueba había contado cansancio, así que no subir la banca estaba bien; el error fue proponer menos de lo levantado.
+
+### 163. El peso de la semana siguiente lo pone el código; la IA solo lee el comentario
+- **Fecha:** 2026-12-25
+- **Origen:** elegida a propuesta de la IA, después de que pediste revisar los errores de peso.
+- **Decisión:** en la semana siguiente de una rutina de la IA, el peso de los ejercicios que ya estaban lo pone el código. La IA dice si el comentario de cierre cuenta cansancio, dolor o ninguno, y sigue eligiendo ejercicios y series.
+
+| Resultado | Sin cansancio | Con cansancio |
+|---|---|---|
+| Superó | lo levantado más un salto del equipo (o los que hagan falta para llegar al 2 %) | lo levantado |
+| Superó el peso, pero no las repeticiones | lo levantado | lo levantado |
+| Cumplió | el planificado | el planificado |
+| No llegó | el planificado | un escalón menos (R36) |
+
+  Con dolor nada sube, y la IA puede bajar el peso o cambiar el ejercicio (R31). El resumen de la IA ya no nombra pesos.
+- **Por qué:** *(borrador IA)* En producción la IA no subió ninguno de los 4 ejercicios superados (21/11, con el comentario "este ultimo dia lo senti facil"). Darle el número ya calculado no alcanzó: con "lo sentí fácil" no lo usó en 2 de 3 ejercicios que tenían que subir, y con "muy cansado" subió uno que no debía. Una cuenta con reglas fijas la hace mejor el código; entender un comentario, la IA.
+- **Reglas:** no hay ninguna nueva. Que un salto se permita aunque pase el 10 % (mancuernas de menos de 25 kg, poleas de menos de 50) ya lo decían R28 y la decisión 73; ya no genera aviso.
+- **Descartaste:** pasarle a la IA el peso calculado y registrar cuando no lo use (se construyó, se probó y no alcanzó).
+- **Decidió la IA sin preguntarte:** agujetas leves o "cansado pero bien" no cuentan como cansancio; si el comentario cuenta dolor y cansancio, manda el dolor; el dolor frena la subida de todos los ejercicios, no solo del que duele; si un ejercicio cambia de día, toma el peso más prudente de los que tenía; en una máquina asistida (donde más peso es más ayuda) no se sube ni se baja; cómo leyó el comentario queda en el registro de generaciones.
+- **Probado:** con la IA real en desarrollo, 10 de 10 comentarios bien leídos y tres semanas (fácil, cansado, dolor de hombro) con todos los pesos correctos.
+- **Ojo:** si la IA lee mal un comentario, se aplica la columna equivocada. En esa prueba se vieron dos fallas que no son del peso y quedan pendientes: con cansancio o dolor cambió muchos ejercicios aunque se le pide mantenerlos, y con dolor de hombro dejó el press de hombros con el mismo peso.
 
 ## Decisiones abiertas
 
