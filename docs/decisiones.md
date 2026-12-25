@@ -8,7 +8,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Los números no se renumeran:** el código y otros documentos nombran las decisiones por su número. Las reemplazadas se dejan, marcadas.
 
 **Por tema** (los números son las decisiones)
-- **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160.
+- **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160, 162.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146.
 - **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161.
@@ -1182,6 +1182,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Ojo:** en tu compu, la primera vez hace falta `npm ci` dentro de `frontend/` (en Windows); los 5 tests tardan alrededor de 1 minuto. El trabajo del CI pasó en verde en GitHub el 2026-12-01, al primer push: tarda unos 2 min 30 s, corre en paralelo con los otros dos y los 5 tests, 11 s.
 
 ### 160. La persona también puede armar su propia rutina
+*Actualizada por la decisión 162: la semana 2 y las siguientes tampoco llevan IA (cambia el punto 1).*
 - **Fecha:** 2026-12-23
 - **Origen:** tuya (retoma la idea original, decisión 2). Las cuatro condiciones de abajo son recomendaciones de la IA que aceptaste.
 - **Estado:** construida el 2026-12-23, con la maqueta aprobada.
@@ -1208,6 +1209,22 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** un renglón "Antes: 47,5 kg × 10" debajo de cada serie (deja las casillas más anchas, pero alarga la tabla); mostrar la columna con "—" en la primera semana.
 - **Decidió la IA sin preguntarte:** un ejercicio nuevo, que no estaba en la semana anterior, tampoco muestra la columna; con ella, la columna de reps es más angosta que la de kilos para que entre un peso como "102,5" a 360 px.
 - **Ojo:** sin cambios en el backend (`previous` ya llegaba). `TablaSeries.tsx` y `antesDeSerie` en `lib/format.ts`; lo prueban `format.test.ts` y `e2e/entrenar.spec.ts` (con la semana anterior simulada).
+
+### 162. La rutina manual es manual en todas sus semanas
+- **Fecha:** 2026-12-25
+- **Origen:** tuya la regla ("la rutina manual es manual, no es AI"); "copiar y ajustar" elegida entre opciones, con maqueta. Reemplaza el punto 1 de la decisión 160.
+- **Estado:** construida el 2026-12-25.
+- **Decisión:** en una rutina que armó la persona, la IA no interviene en ninguna semana. Al cerrar una, en lugar de "Generar la semana siguiente" está **"Armar la semana siguiente"**: abre la pantalla de "Armarla yo" ("Armá la semana N") con la semana anterior copiada, para ajustarla, revisarla y aceptarla.
+  1. **El peso arranca con lo que levantó de verdad**; las series, repeticiones y descansos se copian de lo planificado. Sin registro, queda el peso planificado.
+  2. **La app no sube ni baja nada sola:** cada ejercicio muestra "Semana pasada: 3 × 12 · 22,5 kg" (o "no lo hiciste") y decide la persona.
+  3. **Una rutina manual no pasa a la IA:** para usarla se empieza una rutina nueva. El servidor lo rechaza (409), y tampoco deja continuar a mano una de la IA.
+  4. **Se mantiene la cantidad de días** de la semana anterior, el objetivo y el nivel.
+  5. **Vale también para las rutinas manuales que ya existían.**
+- **Por qué:** quien arma su rutina quiere decidir él. En la prueba con la IA real (2026-12-25, una rutina corta de 3 días), la semana 2 pasó de 3 a 6 o 7 ejercicios por día, reemplazó 3 de los 9 lugares y propuso en banca menos peso del levantado.
+- **Descartaste:** que la IA respete los ejercicios elegidos y agregue lo que falta; repetir la semana igual con un toque; armarla de cero cada semana.
+- **Decidió la IA sin preguntarte:** si levantó pesos distintos en las series, arranca en el que usó en más series (si empatan, el mayor); el peso se mira día por día (si la banca del Día 3 no se hizo, ahí queda la planificada, aunque el Día 1 se haya levantado más); un ejercicio que ya no está en el catálogo no se copia; el borrador de la semana es aparte del de una rutina nueva; la vista previa suma la pestaña "Cambios", comparada día por día (en las de la IA vale la primera vez que aparece el ejercicio); en una rutina manual, "Cerrar semana" ya no nombra a la IA.
+- **Cómo funciona:** `GET /routines/{id}/next-week` copia la semana (`next_week_days` en `ai/manual.py`) y `POST /proposals/manual` acepta `routine_id`. Sin migración: `manual_routines` (`records.py`) reconoce la rutina por la propuesta aceptada con la que nació. `GET /routines` y `GET /weeks/{id}` traen `manual`.
+- **Ojo:** los errores de peso vistos en esa prueba (no subir un ejercicio superado, bajar el remo en un solo día) podrían pasar también en las rutinas de la IA. Queda por revisar.
 
 ## Decisiones abiertas
 

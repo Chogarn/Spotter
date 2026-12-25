@@ -88,7 +88,7 @@ Al empezar una rutina nueva, el primer paso del asistente es **"¿Quién arma tu
 - **Revisar rutina:** pide al menos un ejercicio por día y abre la vista previa, con **Seguir editando** y **Aceptar**. Las reglas de entrenamiento salen en la pestaña **Avisos** (solo en la rutina propia), una línea por tema con los días o músculos juntos, y no bloquean.
 - **Descartar rutina** borra lo armado, con confirmación.
 
-No llama a la IA. La semana 2 la propone la IA, como en cualquier rutina.
+No llama a la IA, en ninguna de sus semanas (decisión 162). Al cerrar una, Inicio y Entrenar ofrecen **"Armar la semana siguiente"**: la misma pantalla ("Armá la semana 2", `/rutina/armar?continuar=ID`) con la semana anterior copiada, el peso que levantó de verdad y, en cada ejercicio, "Semana pasada: …". Se ajusta, se revisa (pestañas Semana, Cambios y Avisos) y se acepta en la misma rutina, con la misma cantidad de días.
 
 ## Generar rutina
 
