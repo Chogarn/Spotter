@@ -46,6 +46,9 @@ def test_continuar_manda_lo_real_y_guarda_el_resumen(api, entorno, monkeypatch):
     assert respuesta.status_code == 201
     assert respuesta.json()["kind"] == "week_close"
     assert respuesta.json()["routine"]["summary"].startswith("Subió el press")
+    # El peso lo pone el código: levantó 40,5 y superó, así que sube un escalón de la barra (decisión 163).
+    press = respuesta.json()["routine"]["days"][0]["exercises"][0]
+    assert {s["target_weight_kg"] for s in press["sets"]} == {43}
     prompt = falso.prompts[0]
     assert "Semana anterior de esta rutina" in prompt
     assert "Press de banca con barra [fuerza] — señal: superó" in prompt

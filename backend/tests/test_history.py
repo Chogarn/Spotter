@@ -5,7 +5,7 @@ from datetime import date
 import pytest
 from sqlalchemy import select
 
-from app.ai.history import build_previous_week, weight_jump_warnings
+from app.ai.history import apply_weights, build_previous_week, weight_jump_warnings
 from app.ai.routine import RoutineProposal
 from app.enums import PlanStatus
 from app.models import Routine, SetEntry, WeekPlan, WorkoutSession
@@ -107,21 +107,22 @@ def test_el_esfuerzo_viaja_si_esta_cargado(api, semana):
     assert "esfuerzo 9/10" in anterior(api, semana).text
 
 
+def propuesta(kg):
+    return RoutineProposal.model_validate({
+        "days": [{
+            "title": "Torso", "exercises": [{
+                "name": "Press de banca con barra", "kind": "strength", "region": "upper",
+                "direction": "push", "primary_muscle": "chest", "secondary_muscles": [],
+                "mechanic": "compound", "equipment": "barbell", "level": "intermedio",
+                "rest_seconds": 120, "sets": [{"reps": 8, "target_weight_kg": kg}],
+            }],
+        }],
+    })
+
+
 def test_avisa_una_subida_de_mas_de_10_por_ciento(api, semana):
     registrar(api, semana, 1, "Press de banca con barra", [(10, 50), (9, 55), (8, 60), (7, 65)])
     previa = anterior(api, semana)
-
-    def propuesta(kg):
-        return RoutineProposal.model_validate({
-            "days": [{
-                "title": "Torso", "exercises": [{
-                    "name": "Press de banca con barra", "kind": "strength", "region": "upper",
-                    "direction": "push", "primary_muscle": "chest", "secondary_muscles": [],
-                    "mechanic": "compound", "equipment": "barbell", "level": "intermedio",
-                    "rest_seconds": 120, "sets": [{"reps": 8, "target_weight_kg": kg}],
-                }],
-            }],
-        })
 
     avisos = weight_jump_warnings(propuesta(80), previa)  # 65 -> 80 kg: más de 10 %
 
@@ -129,27 +130,6 @@ def test_avisa_una_subida_de_mas_de_10_por_ciento(api, semana):
     assert avisos[0][0] == "R9"
     assert "Press de banca con barra" in avisos[0][1]
     assert weight_jump_warnings(propuesta(70), previa) == []  # 65 -> 70 kg: dentro de 10 %
-
-
-def test_no_llegó_trae_el_peso_sugerido_de_r36_con_el_escalon_del_equipo(api, semana):
-    # plan del press: hasta 65 kg; lo realizado quedó corto en repeticiones con los mismos pesos
-    registrar(api, semana, 1, "Press de banca con barra", [(8, 50), (7, 55), (6, 60), (5, 65)])
-
-    texto = anterior(api, semana).text
-
-    assert "62.5 kg (planificado 65 menos un escalón de 2.5 kg; levantó hasta 65 kg)" in texto
-
-
-def test_el_peso_sugerido_no_supera_lo_que_realmente_levanto(api, semana):
-    registrar(api, semana, 1, "Press de banca con barra", [(8, 45), (7, 50), (6, 52), (5, 54)])
-
-    assert "54 kg (planificado 65 menos un escalón de 2.5 kg; levantó hasta 54 kg)" in anterior(api, semana).text
-
-
-def test_sin_no_llegó_no_hay_peso_sugerido(api, semana):
-    registrar(api, semana, 1, "Press de banca con barra", [(10, 50), (9, 55), (8, 60), (7, 65)])
-
-    assert "peso sugerido" not in anterior(api, semana).text
 
 
 def test_el_escalon_depende_del_equipo():
@@ -167,3 +147,111 @@ def test_el_escalon_depende_del_equipo():
     assert str(load_step(ej(E.MACHINE, "Press de pecho en máquina"))) == "5"
     assert str(load_step(ej(E.CABLE))) == "5"
     assert load_step(ej(E.BODYWEIGHT)) is None
+
+
+# --- R9 y R28: el peso de un ejercicio superado lo calcula el código (decisión 163) ---
+
+
+@pytest.mark.parametrize(
+    "equipo, nombre, plan_, real_, esperado",
+    [
+        ("dumbbell", "Hip thrust con mancuerna", (12, 30), (12, 35), "37.5"),
+        ("dumbbell", "Sentadilla goblet con mancuerna", (12, 30), (15, 30), "32.5"),
+        ("dumbbell", "Zancadas con mancuernas", (10, 18), (10, 23), "25.5"),  # pasa el 10 %: igual sube
+        ("dumbbell", "Peso muerto rumano con mancuernas", (10, 25), (8, 30), "30"),  # faltan reps
+        ("barbell", "Peso muerto convencional", (5, 140), (6, 140), "145.0"),  # un escalón es < 2 %
+        ("cable", "Face pull en polea", (12, 20), (15, 20), "25"),
+        ("bodyweight", "Flexiones", (12, 0), (15, 0), None),
+        ("machine", "Dominadas asistidas en máquina", (10, 30), (12, 30), None),  # más peso es más ayuda
+    ],
+)
+def test_el_peso_de_un_ejercicio_superado(equipo, nombre, plan_, real_, esperado):
+    from decimal import Decimal
+    from types import SimpleNamespace
+
+    from app.ai.history import suggested_raise
+    from app.enums import ExerciseEquipment
+
+    def serie(reps, **peso):
+        return SimpleNamespace(reps=reps, duration_seconds=None, duration_minutes=None, **peso)
+
+    pares = [
+        (serie(plan_[0], target_weight_kg=Decimal(plan_[1])), serie(real_[0], weight_kg=Decimal(real_[1])))
+    ] * 3
+    resultado = suggested_raise(SimpleNamespace(equipment=ExerciseEquipment(equipo), name=nombre), pares)
+    assert (resultado and str(resultado[0])) == esperado
+
+
+PRESS = "Press de banca con barra"
+
+
+def pesos(previa, efecto, ia=(1, 1, 1, 1), nombre=PRESS, dia=1):
+    """Los pesos con los que queda el press (plan: 50, 55, 60 y 65 kg) si la IA escribió `ia`."""
+    rutina = propuesta(1)
+    ejercicio = rutina.days[0].exercises[0]
+    ejercicio.name = nombre
+    ejercicio.sets = [ejercicio.sets[0].model_copy(update={"target_weight_kg": kg}) for kg in ia]
+    rutina.days = [rutina.days[0].model_copy(update={"exercises": []})] * (dia - 1) + rutina.days
+    previa.has_note = True
+    final = apply_weights(rutina, previa, efecto)
+    return [s.target_weight_kg for s in final.days[-1].exercises[0].sets]
+
+
+PLAN = [50, 55, 60, 65]
+
+
+@pytest.mark.parametrize(
+    "reales, normal, cansancio",
+    [
+        # superó: sube un escalón desde lo levantado; con cansancio queda en lo levantado
+        ([(12, 50), (11, 55), (10, 60), (9, 65)], [52.5, 57.5, 62.5, 67.5], PLAN),
+        # subió la carga sin llegar a las repeticiones: queda en lo levantado
+        ([(8, 52.5), (7, 57.5), (6, 62.5), (5, 67.5)], [52.5, 57.5, 62.5, 67.5], [52.5, 57.5, 62.5, 67.5]),
+        # cumplió: igual
+        ([(10, 50), (9, 55), (8, 60), (7, 65)], PLAN, PLAN),
+        # no llegó: igual; con cansancio baja un escalón (R36)
+        ([(8, 50), (7, 55), (6, 60), (5, 65)], PLAN, [47.5, 52.5, 57.5, 62.5]),
+        # no llegó y ya había bajado más que un escalón: con cansancio, lo que levantó
+        ([(8, 45), (7, 50), (6, 52), (5, 54)], PLAN, [39, 44, 49, 54]),
+        # sin registrar
+        ([], PLAN, PLAN),
+    ],
+)
+def test_el_codigo_pone_los_pesos_segun_la_señal_y_el_comentario(api, semana, reales, normal, cansancio):
+    registrar(api, semana, 1, PRESS, reales)
+    previa = anterior(api, semana)
+
+    assert pesos(previa, "ninguno") == normal
+    assert pesos(previa, "cansancio") == cansancio
+
+
+def test_con_dolor_la_ia_puede_bajar_pero_no_subir(api, semana):
+    registrar(api, semana, 1, PRESS, [(12, 50), (11, 55), (10, 60), (9, 65)])
+    previa = anterior(api, semana)
+
+    assert pesos(previa, "dolor", ia=(30, 55, 80, None)) == [30, 55, 60, 65]
+
+
+def test_sin_comentario_no_hay_cansancio_que_valga(api, semana):
+    registrar(api, semana, 1, PRESS, [(8, 50), (7, 55), (6, 60), (5, 65)])
+    previa = anterior(api, semana)
+
+    final = apply_weights(propuesta(1), previa, "cansancio")
+
+    assert previa.has_note is False
+    assert final.days[0].exercises[0].sets[0].target_weight_kg == 50
+
+
+def test_ejercicio_nuevo_de_otro_dia_o_con_mas_series(api, semana):
+    previa = anterior(api, semana)
+
+    assert pesos(previa, "ninguno", ia=(33,), nombre="Remo con barra inventado") == [33]  # nuevo: el de la IA
+    assert pesos(previa, "ninguno", dia=4) == PLAN  # cambió de día
+    assert pesos(previa, "ninguno", ia=(1,) * 5) == [*PLAN, 65]  # una serie más
+
+
+def test_un_escalon_no_avisa_aunque_pase_el_10_por_ciento(api, semana):
+    registrar(api, semana, 1, "Press de banca con barra", [(12, 20)] * 4)
+
+    assert weight_jump_warnings(propuesta(22.5), anterior(api, semana)) == []
+    assert len(weight_jump_warnings(propuesta(25), anterior(api, semana))) == 1

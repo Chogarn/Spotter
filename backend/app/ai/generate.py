@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from app.ai.gemini import AiConfigError, AiLimitError, generate_json
 from app.ai.catalog import UnknownExercises, canonicalize, find, from_ai
-from app.ai.history import PreviousWeek, build_previous_week, weight_jump_warnings
+from app.ai.history import PreviousWeek, apply_weights, build_previous_week, weight_jump_warnings
 from app.ai.plan_writer import active_week, normalize_name
 from app.ai.prompt import build_prompt
 from app.ai.retrieve import retrieve_candidates
@@ -263,6 +263,9 @@ def _generate_proposal_inner(
         entry["shown"] = True
         entry["codes"] = [w.rule for w in result.warnings]
         entry["outcome"] = "ok_con_avisos" if result.warnings else "ok"
+        # Cómo leyó la IA el comentario de cierre: de eso dependen los pesos (decisión 163).
+        if "comment" in entry:
+            entry["codes"].append(entry["comment"])
         return save_proposal(db, user, routine, result.warnings, goal, level, routine_id, kind, days, minutes, split)
 
     for attempt in range(MAX_ATTEMPTS):
@@ -308,6 +311,10 @@ def _generate_proposal_inner(
             )
         else:
             routine = canonicalize(routine)
+            if previous is not None:
+                routine = apply_weights(routine, previous, ai_routine.comment_effect)
+                if previous.has_note and ai_routine.comment_effect != "ninguno":
+                    entry["comment"] = f"Comentario: {ai_routine.comment_effect}"
             result = validate_routine(
                 routine, goal, level, days,
                 catalog_extra_names=previous.exercise_names if previous else (),

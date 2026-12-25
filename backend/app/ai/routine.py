@@ -4,7 +4,7 @@ Acá solo va la FORMA (tipos, listas cerradas de R13, rangos de sentido común).
 entrenamiento (R1, R11, R17...) están en `rules.py`.
 """
 
-from typing import Self
+from typing import Literal, Self
 
 from pydantic import BaseModel, Field, model_validator
 
@@ -149,8 +149,14 @@ class AiDay(BaseModel):
     exercises: list[AiExercise] = Field(min_length=1, max_length=12)
 
 
+# Lo que cuenta el comentario al cerrar la semana: la IA lo interpreta y el código pone los pesos (decisión 163).
+CommentEffect = Literal["ninguno", "cansancio", "dolor"]
+
+
 class AiRoutine(BaseModel):
     """La semana como la devuelve la IA. El orden de `days` es Día 1, Día 2..."""
+
+    comment_effect: CommentEffect = "ninguno"
 
     days: list[AiDay] = Field(min_length=1, max_length=7)
     notices: list[str] = Field(default_factory=list, max_length=10)
