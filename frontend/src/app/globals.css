@@ -6,6 +6,9 @@
    la clase `.dark`, que hoy nada aplica; si algún día hay un selector, basta con ponerla en <html>. */
 @custom-variant dark (&:is(.dark *));
 
+/* `instalada:` vale cuando Spotter se abre como app desde su ícono, sin la barra del navegador. */
+@custom-variant instalada (@media (display-mode: standalone));
+
 html {
   height: 100%;
 }
@@ -305,6 +308,19 @@ html {
 }
 @media (prefers-reduced-motion: reduce) {
   .confeti {
+    animation: none;
+  }
+}
+
+/* Bienvenida: los discos entran a la barra desde los costados (--desde), de a pares, una sola vez. */
+.barra-disco {
+  animation: barra-disco 0.55s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@keyframes barra-disco {
+  from { opacity: 0; transform: translateX(var(--desde)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .barra-disco {
     animation: none;
   }
 }

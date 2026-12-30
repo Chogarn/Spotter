@@ -11,7 +11,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160, 162, 164.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132, 163, 165.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146, 163.
-- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161, 166.
+- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161, 166, 167.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147, 159.
 
@@ -1280,6 +1280,15 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** el disco de pesa con agarres (A), la mancuerna en diagonal (C) y la pesa rusa hecha con el aro del logo (D).
 - **Pestaña del navegador:** el mismo dibujo, con las esquinas redondeadas; reemplaza la barra de tres colores (lo pediste el mismo día).
 - **Ojo:** en un teléfono que ya la tenía instalada, el ícono puede tardar en cambiar o pedir desinstalar y volver a instalar. Sin ver en un teléfono real.
+
+### 167. La Bienvenida es una landing page: "La barra"
+- **Fecha:** 2026-12-30
+- **Origen:** tuya: "tenemos que diseñar la landing page, lo que hay ahora es demasiado básico". Elegiste la A de tres páginas completas.
+- **Decisión:** la portada sin sesión (`/`) pasa de logo, tres puntos y botones a una página completa. Arriba, "Cada semana, los kilos que te tocan" y una barra que se carga con los discos. Al bajar, una pila de discos cada vez más angostos sobre la barra parada, uno por paso: la IA propone, entrenás, cerrás la semana y los kilos suben. Al final, "Crear cuenta", la demo de YouTube e "Instalar la app en tu teléfono".
+- **Por qué:** *(borrador IA)* Quien llega sin conocer Spotter tiene que entender qué hace antes de crear una cuenta. La barra y los discos lo dicen con dibujos y combinan con el ícono nuevo (decisión 166).
+- **Descartaste:** B, "Probala" (elegir cómo te fue y ver el peso siguiente), y C, "La app" (un teléfono y un mosaico de funciones).
+- **Decidió la IA sin preguntarte:** los textos; "Crear cuenta" es el botón principal e "Iniciar sesión" va arriba a la derecha; el botón de instalar pasó al final; con la app ya instalada se ve solo la parte de arriba, con "Crear cuenta" e "Iniciar sesión"; los discos entran una sola vez y sin movimiento si la persona lo pidió así; no dice que es gratis.
+- **Ojo:** las dos pantallas que se ven son capturas (`src/app/bienvenida/*.webp`): si cambia el modo entrenar o la propuesta, hay que rehacerlas. Los datos son de ejemplo. Sin ver en un teléfono real.
 
 ## Decisiones abiertas
 
