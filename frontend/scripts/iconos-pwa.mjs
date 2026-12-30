@@ -23,8 +23,8 @@ const png = (svg, lado) =>
 
 const app = dibujo(0);
 for (const [archivo, lado] of [
-  ["public/icon-192.png", 192],
-  ["public/icon-512.png", 512],
+  ["public/icon-barra-192.png", 192],
+  ["public/icon-barra-512.png", 512],
   ["src/app/apple-icon.png", 180],
 ]) {
   await png(app, lado).toFile(archivo);

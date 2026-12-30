@@ -5,6 +5,8 @@ import type { MetadataRoute } from "next";
 // sigue cargando del servidor (se actualiza sola con cada despliegue). Íconos de 192 y 512 px
 // (los pide Chrome), generados con scripts/iconos-pwa.mjs; el disco cabe en la zona que Android
 // no recorta, así que el mismo dibujo sirve de "maskable".
+// Si cambia el dibujo, cambiar también el nombre de los archivos: así Chrome puede notar que el ícono
+// de una app ya instalada es otro.
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Spotter",
@@ -18,9 +20,9 @@ export default function manifest(): MetadataRoute.Manifest {
     background_color: "#172033",
     theme_color: "#172033",
     icons: [
-      { src: "/icon-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
-      { src: "/icon-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+      { src: "/icon-barra-192.png", sizes: "192x192", type: "image/png", purpose: "any" },
+      { src: "/icon-barra-512.png", sizes: "512x512", type: "image/png", purpose: "any" },
+      { src: "/icon-barra-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
     ],
   };
 }

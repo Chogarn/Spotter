@@ -1279,7 +1279,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** *(borrador IA)* El disco solo se entiende dentro de la palabra SPOTTER; suelto es un círculo. La barra dice "gimnasio" sin leer el nombre.
 - **Descartaste:** el disco de pesa con agarres (A), la mancuerna en diagonal (C) y la pesa rusa hecha con el aro del logo (D).
 - **Pestaña del navegador:** el mismo dibujo, con las esquinas redondeadas; reemplaza la barra de tres colores (lo pediste el mismo día).
-- **Ojo:** en un teléfono que ya la tenía instalada, el ícono puede tardar en cambiar o pedir desinstalar y volver a instalar. Sin ver en un teléfono real.
+- **Ojo:** en un teléfono que ya la tenía instalada, el ícono puede tardar en cambiar o pedir desinstalar y volver a instalar. En tu teléfono no cambió solo: por eso los archivos pasaron a llamarse `icon-barra-192.png` e `icon-barra-512.png`, para que Chrome pueda notar que el ícono es otro (la documentación no asegura que alcance). Si cambia el dibujo, hay que cambiar también el nombre.
 
 ### 167. La Bienvenida es una landing page: "La barra"
 - **Fecha:** 2026-12-30
