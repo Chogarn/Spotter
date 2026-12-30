@@ -1279,7 +1279,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** *(borrador IA)* El disco solo se entiende dentro de la palabra SPOTTER; suelto es un círculo. La barra dice "gimnasio" sin leer el nombre.
 - **Descartaste:** el disco de pesa con agarres (A), la mancuerna en diagonal (C) y la pesa rusa hecha con el aro del logo (D).
 - **Pestaña del navegador:** el mismo dibujo, con las esquinas redondeadas; reemplaza la barra de tres colores (lo pediste el mismo día).
-- **Ojo:** en un teléfono que ya la tenía instalada, el ícono puede tardar en cambiar o pedir desinstalar y volver a instalar. En tu teléfono no cambió solo: por eso los archivos pasaron a llamarse `icon-barra-192.png` e `icon-barra-512.png`, para que Chrome pueda notar que el ícono es otro (la documentación no asegura que alcance). Si cambia el dibujo, hay que cambiar también el nombre.
+- **Ojo:** en un teléfono que ya la tenía instalada, el ícono puede tardar en cambiar o pedir desinstalar y volver a instalar. En tu teléfono no cambió solo y se vio recién al reinstalar la app (2026-12-30). Por eso los archivos pasaron a llamarse `icon-barra-192.png` e `icon-barra-512.png`, para que Chrome pueda notar que el ícono es otro (la documentación no asegura que alcance). Si cambia el dibujo, hay que cambiar también el nombre.
 
 ### 167. La Bienvenida es una landing page: "La barra"
 - **Fecha:** 2026-12-30
@@ -1289,7 +1289,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** *(borrador IA)* Quien llega sin conocer Spotter tiene que entender qué hace antes de crear una cuenta. La barra y los discos lo dicen con dibujos y combinan con el ícono nuevo (decisión 166).
 - **Descartaste:** B, "Probala" (elegir cómo te fue y ver el peso siguiente), y la A y la C por separado.
 - **Decidió la IA sin preguntarte:** los textos; "Crear cuenta" es el botón principal e "Iniciar sesión" va arriba a la derecha; el botón de instalar pasó al final; con la app ya instalada se ve solo la parte de arriba, con "Crear cuenta" e "Iniciar sesión"; los discos entran una sola vez y sin movimiento si la persona lo pidió así; no dice que es gratis; el descanso de muestra corre de verdad al tocar una serie.
-- **Ojo:** las tres pantallas que se ven son capturas (`src/app/bienvenida/*.webp`): si cambia el modo entrenar, la propuesta o el mapa, hay que rehacerlas. Los datos son de ejemplo. Sin ver en un teléfono real.
+- **Ojo:** las tres pantallas que se ven son capturas (`src/app/bienvenida/*.webp`): si cambia el modo entrenar, la propuesta o el mapa, hay que rehacerlas. Los datos son de ejemplo. Vista por vos en tu teléfono el 2026-12-30: se ve bien.
 
 ## Decisiones abiertas
 
