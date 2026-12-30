@@ -13,7 +13,7 @@
 ![PostgreSQL](https://img.shields.io/badge/PostgreSQL_+_pgvector-4169E1?logo=postgresql&logoColor=white)
 ![Cloudflare Workers AI](https://img.shields.io/badge/Cloudflare_Workers_AI-plan_gratuito-F38020?logo=cloudflare&logoColor=white)
 ![Vercel](https://img.shields.io/badge/Vercel_+_Neon-000000?logo=vercel&logoColor=white)
-![Tests](https://img.shields.io/badge/tests-800_con_pytest-2E9E5B)
+![Tests](https://img.shields.io/badge/tests-810_con_pytest-2E9E5B)
 
 | La IA propone la semana | Modo entrenar | Inicio | Mapa muscular |
 |:---:|:---:|:---:|:---:|
@@ -31,7 +31,7 @@ Personas que entrenan por su cuenta (de principiante a intermedio) y no pueden p
 
 ## Cómo funciona
 
-1. **Registro con correo verificado.** La persona se registra, toca el enlace que le llega por correo (la cuenta se crea al tocarlo) y completa su perfil en un asistente de una pregunta por pantalla: nombre, fecha de nacimiento, peso, altura, sexo, lesiones o limitaciones y aviso legal.
+1. **Registro con correo verificado.** La persona se registra, escribe el código de 6 números que le llega por correo (la cuenta se crea ahí) y completa su perfil en un asistente de una pregunta por pantalla: nombre, fecha de nacimiento, peso, altura, sexo, lesiones o limitaciones y aviso legal.
 2. **Cada rutina nueva se arma con cuatro elecciones:** **nivel** (principiante, intermedio o avanzado), **objetivo** (ganar masa, ganar fuerza, perder grasa o mantenerse activo), **días por semana** (de 3 a 6) y **estructura** (cuerpo completo, torso y pierna o empuje, tirón y piernas, según los días y el nivel). No están en el perfil, porque cambian de una rutina a otra. Se da por hecho un gimnasio completo.
 3. **La IA arma la rutina.** Elige solo ejercicios de un catálogo de 167 (recuperados con embeddings y pgvector) y el código valida que cumpla las reglas de entrenamiento. La persona ve una vista previa y **acepta o descarta**; recién al aceptar se escribe en el plan. En la propuesta puede **cambiar un ejercicio** por otro del catálogo. Después puede **continuar** la rutina (objetivo y nivel quedan fijos) o empezar otra. No se carga una rutina propia.
 4. **La semana se organiza en días** ("Día 1", "Día 2"...), no en lunes o martes: la persona entrena a su ritmo.
@@ -168,7 +168,7 @@ En desarrollo las migraciones **no se aplican solas**: se corren a mano para no 
 
 Para levantar la app, registrarse (los correos llegan a Mailpit) y usar el registro del día alcanzan los valores por defecto. Para **Generar rutina** hace falta la IA: copiá `.env.example` a `.env` y completá `AI_PROVIDER=cloudflare`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_MODEL` y los topes `CLOUDFLARE_DAILY_LIMIT` y `CLOUDFLARE_RPM_LIMIT` (el `.env.example` trae los valores de la app: 7 por día y 2 por minuto, por el cupo gratuito de Cloudflare). Para conseguir los datos: creá una cuenta gratis en Cloudflare (el plan gratuito no pide tarjeta), entrá a **Workers AI**, tocá **Use REST API**, después **Create a Workers AI API Token** y copiá el token; el **Account ID** está en esa misma pantalla. Las variables `GEMINI_*` (una clave del plan gratuito de Google AI Studio, el modelo y los topes de embeddings) solo hacen falta para indexar el catálogo una vez (`docker compose -f docker-compose.dev.yml exec backend python -m app.scripts.index_catalog`) o si elegís `AI_PROVIDER=gemini`. No hay valores por defecto a propósito: si falta alguno, la app se niega a llamar a la IA. El archivo `.env` no se sube al repositorio.
 
-**Cuenta y sesión.** La API exige sesión (excepto `/health` y `/auth/*`): creá tu cuenta en `/registro` (el enlace de verificación llega a Mailpit en desarrollo; en producción hacen falta `SMTP_*`, `APP_URL` y `EMAIL_DAILY_LIMIT`) e iniciá sesión en `/login`. `JWT_SECRET` firma la sesión (sin valor por defecto en producción; usá 32 caracteres o más) y `COOKIE_SECURE=true` hace que la cookie solo viaje por HTTPS. Si ya tenías datos del desarrollo previo al login, `docker compose -f docker-compose.dev.yml exec backend python -m app.scripts.claim_user` convierte el usuario de desarrollo en tu cuenta (una sola vez; la contraseña la escribís por teclado).
+**Cuenta y sesión.** La API exige sesión (excepto `/health` y `/auth/*`): creá tu cuenta en `/registro` (el código de verificación llega a Mailpit en desarrollo; en producción hacen falta `SMTP_*` y `EMAIL_DAILY_LIMIT`) e iniciá sesión en `/login`. `JWT_SECRET` firma la sesión (sin valor por defecto en producción; usá 32 caracteres o más) y `COOKIE_SECURE=true` hace que la cookie solo viaje por HTTPS. Si ya tenías datos del desarrollo previo al login, `docker compose -f docker-compose.dev.yml exec backend python -m app.scripts.claim_user` convierte el usuario de desarrollo en tu cuenta (una sola vez; la contraseña la escribís por teclado).
 
 El `.env` se lee al **crear** el contenedor: después de cambiarlo, corré `docker compose -f docker-compose.dev.yml up -d backend` (reiniciar no alcanza).
 
@@ -192,7 +192,7 @@ Este compose corre la aplicación completa como en producción, en tu PC o en un
 
 La web pública corre en **Vercel**: un solo proyecto con dos servicios, definidos en [`vercel.json`](vercel.json). El frontend (Next.js) atiende todo y `/api/*` va al backend (FastAPI); como Vercel no quita el prefijo, [`backend/app/vercel_entry.py`](backend/app/vercel_entry.py) monta la API bajo `/api`. La base es **PostgreSQL en Neon** (con pgvector). Cada `git push` a `main` despliega solo.
 
-- **Variables en Vercel** (Settings, Environment Variables; tras cambiar una hay que volver a desplegar): `DATABASE_URL` (la dirección **con pool** de Neon), `JWT_SECRET`, `COOKIE_SECURE=true`, `APP_ENV=production`, `APP_URL` (la dirección pública), `AI_PROVIDER` y `CLOUDFLARE_*` (cuenta, token, modelo y topes; las `GEMINI_*` solo si usás Gemini) y `SMTP_*` más `EMAIL_DAILY_LIMIT`. No hace falta `NEXT_PUBLIC_API_URL`: el frontend usa `/api`.
+- **Variables en Vercel** (Settings, Environment Variables; tras cambiar una hay que volver a desplegar): `DATABASE_URL` (la dirección **con pool** de Neon), `JWT_SECRET`, `COOKIE_SECURE=true`, `APP_ENV=production`, `AI_PROVIDER` y `CLOUDFLARE_*` (cuenta, token, modelo y topes; las `GEMINI_*` solo si usás Gemini) y `SMTP_*` más `EMAIL_DAILY_LIMIT`. No hace falta `NEXT_PUBLIC_API_URL`: el frontend usa `/api`.
 - **Migraciones:** no corren solas. Se aplican desde tu PC con la dirección **directa** de Neon (sin `-pooler`): `docker compose -f docker-compose.dev.yml run --rm --no-deps -e DATABASE_URL="<dirección directa>" backend alembic upgrade head`. Después se copian los vectores del catálogo (`catalog_embeddings`) con `pg_dump --data-only -t catalog_embeddings`, o se indexa con `index_catalog`.
 - **Plan gratis:** Vercel Hobby es solo para uso personal no comercial; Vercel Services está en Beta. La dirección de producción es pública (Standard Protection de Vercel); las previews y las direcciones largas de cada despliegue piden iniciar sesión en Vercel.
 
@@ -204,7 +204,7 @@ Las dependencias de desarrollo (pytest) están en `backend/requirements-dev.txt`
 docker compose -f docker-compose.dev.yml run --rm --no-deps backend python -m pytest -q
 ```
 
-Son 800 tests. Usan una base SQLite en memoria y una IA simulada: no necesitan PostgreSQL ni gastan cuota de la IA.
+Son 810 tests. Usan una base SQLite en memoria y una IA simulada: no necesitan PostgreSQL ni gastan cuota de la IA.
 
 ### Tests de pantallas (Playwright)
 

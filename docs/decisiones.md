@@ -12,7 +12,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132, 163, 165.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146, 163.
 - **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161, 166, 167.
-- **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
+- **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148, 168.
 - **Despliegue y calidad:** 113 a 115, 127, 147, 159.
 
 ## Decisiones
@@ -543,6 +543,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Ojo:** una contraseña floja como "12345678" sigue pasando, y el login sigue sin límite de intentos. Queda para la revisión que dijiste: **verificar el correo** (que sea real, porque solo sirve para recuperar la contraseña), recuperar la contraseña, cambiar el correo y borrar la cuenta. Cuando la actual está mal, el servidor responde 400 y no 401, porque un 401 cerraría la sesión en pantalla. Una sesión iniciada en el mismo segundo del cambio todavía vale: es un margen de un segundo que no importa.
 
 ### 81. La cuenta solo existe después de verificar el correo, y la contraseña se recupera por correo
+*Cambiada por la decisión 168: los correos traen un código de 6 números en vez de un enlace.*
 **Crear cuenta:** `POST /auth/register` ya no crea el usuario ni inicia sesión: guarda un **registro pendiente** (con el hash de la contraseña) y manda un correo con un enlace. Al tocarlo (`/verificar`) el servidor crea la cuenta, la marca como verificada y deja la sesión iniciada. El enlace vale 24 horas, sirve una sola vez y se puede reenviar. **Recuperar la contraseña:** "¿Olvidaste tu contraseña?" (`/recuperar`) manda un enlace de un solo uso, que vale 1 hora, **solo a un correo verificado**; `/restablecer` pide la contraseña nueva, que cierra todas las sesiones abiertas y no inicia sesión. Los códigos se guardan como hash, nunca en claro, y la respuesta es la misma exista o no la cuenta. **Correos:** por SMTP estándar; en desarrollo salen a **Mailpit** (un buzón falso en http://localhost:8025) y en producción irán por una cuenta de Gmail creada solo para Spotter (contraseña de aplicación). Topes: **50 correos por día en total** (`EMAIL_DAILY_LIMIT`, sin valor por defecto: si falta, no se envía) y **1 por minuto por dirección**; cada correo queda anotado en `email_log` antes de enviarse.
 - **Origen:** tuya (2026-10-16): "al crear la app para tener un usuario se necesita verificar el correo electrónico y ese correo verificado sea al que se envía la recuperación de contraseña... se hace todo con token de verificación".
 - **Por qué:** Verificar el correo evita cuentas con direcciones mal escritas y asegura que la recuperación llegue a su dueño.
@@ -1290,6 +1291,17 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** B, "Probala" (elegir cómo te fue y ver el peso siguiente), y la A y la C por separado.
 - **Decidió la IA sin preguntarte:** los textos; "Crear cuenta" es el botón principal e "Iniciar sesión" va arriba a la derecha; el botón de instalar pasó al final; con la app ya instalada se ve solo la parte de arriba, con "Crear cuenta" e "Iniciar sesión"; los discos entran una sola vez y sin movimiento si la persona lo pidió así; no dice que es gratis; el descanso de muestra corre de verdad al tocar una serie.
 - **Ojo:** las tres pantallas que se ven son capturas (`src/app/bienvenida/*.webp`): si cambia el modo entrenar, la propuesta o el mapa, hay que rehacerlas. Los datos son de ejemplo. Vista por vos en tu teléfono el 2026-12-30: se ve bien.
+
+### 168. Los correos traen un código de 6 números, no un enlace
+- **Fecha:** 2026-12-30
+- **Origen:** tuya: "que sea en realidad completar un código, como en Plant Identifier". De dos maquetas elegiste la B, los discos, "en los tres" lugares.
+- **Decisión:** el registro, recuperar la contraseña y cambiar el correo se confirman con un **código de 6 números** que se escribe en la misma pantalla. Cada número carga un disco azul; los discos se ponen rojos si está mal y verdes si está bien. En el registro y al cambiar el correo se confirma solo al poner el sexto número. Cambia las decisiones 81 y 97.
+- **Reglas:** las de Plant Identifier. El código vence a los **15 minutos** (antes 24 horas, y 1 hora para la contraseña), sirve una sola vez, admite **5 intentos** y se puede reenviar al minuto, lo que anula el anterior. Además, 30 códigos equivocados por IP en 15 minutos dan un 429.
+- **Por qué:** *(borrador IA)* Con la app instalada, un enlace abre el navegador y saca a la persona de Spotter; un código se escribe sin salir.
+- **Descartaste:** los casilleros cuadrados (A) y usarlo solo en el registro.
+- **Cómo funciona:** `email_codes.py` y migración 0036. La base guarda un HMAC con `JWT_SECRET`: un hash común de 6 números se revierte probando el millón. El intento se suma antes de comparar, así muchos pedidos a la vez no prueban más de 5. Confirmar el correo nuevo ahora pide la sesión iniciada (`POST /auth/confirm-email-change`; `/auth/resend-email-change` reenvía).
+- **Decidió la IA sin preguntarte:** que la pantalla del código siga ahí hasta una hora si se cierra la app (guarda el correo en el navegador, nunca el código; está en el aviso legal, sin subir la versión); que los enlaces viejos lleven a la pantalla donde se pide un código; y sacar `APP_URL`, que solo servía para armar los enlaces.
+- **Ojo:** probado en desarrollo con correos reales en Mailpit. Falta probarlo en producción y en un teléfono, incluido si el teclado sugiere el código.
 
 ## Decisiones abiertas
 

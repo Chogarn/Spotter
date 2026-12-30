@@ -42,6 +42,7 @@ Las migraciones de Alembic crean estas tablas por etapas:
 | `0033` vectores de consulta | Crea `query_embeddings`: el vector de la consulta del RAG por objetivo y nivel (12), para no llamar a una API de embeddings al generar (decisión 139) | Implementada |
 | `0020` cambio de contraseña | Suma `users.password_changed_at` (nula): al cambiar la contraseña se cierran las sesiones de los demás aparatos (decisión 80) | Implementada |
 | `0035` rutina manual sin objetivo | `routines.goal` y `level` pasan a ser opcionales (vacíos en la rutina manual) y `days_per_week` va de 1 a 7 (decisión 164) | Implementada |
+| `0036` códigos por correo | `attempts` en `pending_registrations`, `password_resets` y `email_changes`; `password_resets.token_hash` deja de ser único; `login_attempts.kind` (decisión 168) | Implementada |
 | Cuando haga falta | `body_weight_logs` | Pendiente |
 
 ## Diagrama
@@ -224,27 +225,30 @@ Un registro que espera que se verifique el correo (decisión 81). **El usuario t
 |---|---|
 | email | Único |
 | name, password_hash | Lo que escribió; la contraseña ya como hash argon2 |
-| token_hash | Hash (SHA-256) del código del enlace; el código nunca se guarda. Único |
-| expires_at | A las 24 horas |
+| token_hash | HMAC del código de 6 números, con `JWT_SECRET`; el código nunca se guarda. Único |
+| attempts | Cuántas veces se probó el código: 5 como máximo |
+| expires_at | A los 15 minutos; se puede pedir otro |
 
 ### email_changes
-Un pedido de cambio de correo (decisión 97). **El correo del usuario no cambia hasta que se toca el enlace**, que llega a la dirección nueva. Una fila por usuario: un pedido nuevo reemplaza al anterior.
+Un pedido de cambio de correo (decisión 97). **El correo del usuario no cambia hasta que se escribe el código**, que llega a la dirección nueva. Una fila por usuario: un pedido nuevo reemplaza al anterior.
 
 | Campo | Detalle |
 |---|---|
 | user_id | Dueño del pedido (se borra con el usuario) |
 | new_email | El correo nuevo |
-| token_hash | Hash (SHA-256) del código del enlace; el código nunca se guarda. Único |
-| expires_at | A las 24 horas |
+| token_hash | HMAC del código de 6 números, con `JWT_SECRET`; el código nunca se guarda. Único |
+| attempts | Cuántas veces se probó el código: 5 como máximo |
+| expires_at | A los 15 minutos; se puede pedir otro |
 
 ### password_resets
-Un enlace para elegir una contraseña nueva. De un solo uso: `used_at` se llena al usarlo, y pedir otro anula los anteriores sin usar.
+Un código para elegir una contraseña nueva. De un solo uso: `used_at` se llena al usarlo, y pedir otro anula los anteriores sin usar.
 
 | Campo | Detalle |
 |---|---|
-| user_id | Dueño del enlace (se borra con el usuario) |
-| token_hash | Hash (SHA-256) del código; el código nunca se guarda. Único |
-| expires_at | A la hora |
+| user_id | Dueño del código (se borra con el usuario) |
+| token_hash | HMAC del código de 6 números, con `JWT_SECRET`; el código nunca se guarda |
+| attempts | Cuántas veces se probó el código: 5 como máximo |
+| expires_at | A los 15 minutos |
 | used_at | Cuándo se usó (nulo = sin usar) |
 
 ### email_log
@@ -263,6 +267,7 @@ Una fila por cada intento de login **fallido** (decisión 106). De ahí sale el 
 |---|---|
 | email | El correo con el que se probó (exista o no) |
 | ip | Desde dónde |
+| kind | `login`, o `code` si fue un código del correo equivocado: se cuentan aparte (30 por IP en 15 minutos, decisión 168) |
 | created_at | Cuándo |
 
 ### profiles

@@ -6,7 +6,7 @@ Este documento describe cómo se usa la aplicación de principio a fin. Es la ba
 
 ## Resumen en pasos
 
-1. La persona se **registra** con su nombre, correo y contraseña; la app le manda un enlace por correo y, **al tocarlo, se crea la cuenta** y entra directo al asistente del perfil (decisión 81). Si olvida la contraseña, "¿Olvidaste tu contraseña?" le manda otro enlace a su correo verificado para elegir una nueva.
+1. La persona se **registra** con su nombre, correo y contraseña; la app le manda un código de 6 números por correo y, **al escribirlo, se crea la cuenta** y entra directo al asistente del perfil (decisiones 81 y 168). Si olvida la contraseña, "¿Olvidaste tu contraseña?" le manda otro código a su correo verificado para elegir una nueva.
 2. Completa su **perfil** en un asistente de una pregunta por pantalla (nombre, fecha de nacimiento, peso, altura, sexo, limitaciones y aviso legal).
 3. Toca **"Generar rutina"**: en el asistente, al empezar una rutina nueva elige objetivo, nivel, días y estructura (split); al continuar puede ajustar días y split compatibles. La IA arma esa semana. La persona también puede armar la suya sin IA (ver "Rutina manual", decisión 164).
 4. Revisa la propuesta (un día por vez) y la **acepta o la descarta**. Al aceptar, la semana queda activa.
@@ -254,7 +254,6 @@ Desde la semana cerrada, con confirmación. Solo la última de su rutina, y no s
 ## Puntos abiertos
 
 - **Comparar contra la semana pasada** en Progreso: hoy el resumen compara contra lo planificado (decisión del 2026-10-15); contra la semana anterior queda como mejora posible.
-- **Recuperar y restablecer la contraseña.**
 - **Encabezado de Inicio:** la fecha se sacó; queda por decidir si el logo se queda en la franja o se achica (el logo ya es el definitivo, decisión 76).
 
 ## Efectos sobre el modelo de datos
