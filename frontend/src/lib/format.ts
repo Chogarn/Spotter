@@ -117,8 +117,8 @@ export const goalText: Record<string, string> = {
 
 // ¿El nombre de la rutina ya dice el objetivo ("Fuerza · desde el 15/10")? Entonces no se repite al
 // lado. Si el usuario le puso otro nombre, el objetivo sí se muestra.
-export function nombreDiceElObjetivo(nombre: string, goal: string): boolean {
-  const objetivo = goalText[goal];
+export function nombreDiceElObjetivo(nombre: string, goal: string | null): boolean {
+  const objetivo = goalText[goal ?? ""];
   return Boolean(objetivo) && nombre.toLowerCase().includes(objetivo.toLowerCase());
 }
 

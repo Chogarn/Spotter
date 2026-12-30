@@ -367,13 +367,15 @@ def _generate_proposal_inner(
 
 
 def save_proposal(
-    db: Session, user: User, routine: RoutineProposal, warnings: list[Issue], goal: Goal, level: Level,
+    db: Session, user: User, routine: RoutineProposal, warnings: list[Issue],
+    goal: Goal | None, level: Level | None,  # vacíos en la rutina manual (decisión 164)
     routine_id: int | None,
     kind: ProposalKind = ProposalKind.GENERATE,
     days: int | None = None,
     minutes: int | None = None,
     split: RoutineSplit | None = None,
     manual: bool = False,
+    commit: bool = True,
 ) -> PlanProposal:
     # Queda una sola propuesta pendiente: las anteriores se descartan al llegar la nueva.
     now = datetime.now(timezone.utc)
@@ -392,8 +394,8 @@ def save_proposal(
         kind=kind,
         proposed_changes={
             "routine": routine.model_dump(mode="json"),
-            "goal": goal.value,
-            "level": level.value,
+            "goal": goal.value if goal is not None else None,
+            "level": level.value if level is not None else None,
             # Vacío: la rutina se crea recién al aceptar. Con id: es la semana siguiente de esa rutina.
             "routine_id": routine_id,
             # Los días que eligió el usuario: se guardan en la rutina al aceptar (decisión 52).
@@ -407,5 +409,8 @@ def save_proposal(
         },
     )
     db.add(proposal)
-    db.commit()
+    if commit:
+        db.commit()
+    else:
+        db.flush()
     return proposal

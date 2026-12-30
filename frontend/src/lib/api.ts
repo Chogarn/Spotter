@@ -72,8 +72,8 @@ export type Proposal = {
   day_minutes: number[];
   warnings: { rule: string; message: string }[];
   manual: boolean; // la armó la persona, no la IA (decisión 160)
-  goal: string;
-  level: string;
+  goal: string | null; // vacíos en la rutina manual (decisión 164)
+  level: string | null;
   // Al aceptar: qué quedó creado (la semana, su número y la rutina). En una pendiente, `routine_id` es
   // la rutina que continúa (vacío si es nueva).
   week_id?: number | null;
@@ -123,8 +123,8 @@ export type Week = {
 export type Routine = {
   id: number;
   name: string;
-  goal: string;
-  level: string;
+  goal: string | null; // vacíos en la rutina manual (decisión 164)
+  level: string | null;
   week_count: number;
   has_active_week: boolean;
   days_per_week: number | null; // cuántos días por semana entrena (decisión 52)
@@ -139,8 +139,8 @@ export type Routine = {
 export type RoutineDetail = {
   id: number;
   name: string;
-  goal: string;
-  level: string;
+  goal: string | null; // vacíos en la rutina manual (decisión 164)
+  level: string | null;
   days_per_week: number | null;
   split_type: "full_body" | "upper_lower" | "ppl" | null;
   weeks: WeekSummary[]; // de la más nueva a la más vieja
@@ -171,7 +171,7 @@ export type TimelinePoint = {
   week_start: string | null;
   routine_id: number;
   routine_name: string;
-  goal: string;
+  goal: string | null;
   value: number | null;
 };
 

@@ -1,11 +1,8 @@
-"""La rutina que arma la persona (decisión 160)."""
+"""La rutina manual: la arma la persona, sin objetivo ni nivel (decisiones 160, 162 y 164)."""
 
 from app.ai.catalog import load_catalog
-from app.ai.manual import build_routine, manual_warnings
-from app.ai.rules import validate_routine
 from app.enums import Goal, Level
 from app.models import AiCall, PlanProposal, Routine, WeekPlan
-from app.schemas import ManualRoutineIn
 from test_proposals import (  # noqa: F401  (fixtures y ayudas del flujo de propuestas)
     api,
     con_perfil,
@@ -27,10 +24,7 @@ def item(catalog_id, **cambios):
 
 
 def pedido(*dias, **cambios):
-    return {
-        "goal": "masa", "level": "principiante",
-        "days": [{"exercises": d} for d in dias], **cambios,
-    }
+    return {"days": [{"exercises": d} for d in dias], **cambios}
 
 
 def completa(**cambios):
@@ -42,89 +36,61 @@ def test_los_ids_de_la_prueba_existen():
     assert set(SEIS) <= set(IDS)
 
 
-def test_el_catalogo_trae_solo_el_nivel_de_la_persona_o_menor(api):
-    principiante = api.get("/exercises/catalog?level=principiante").json()
-    avanzado = api.get("/exercises/catalog?level=avanzado").json()
+def crear(api, cuerpo):
+    respuesta = api.post("/proposals/manual", json=cuerpo)
+    assert respuesta.status_code == 201, respuesta.json()
+    return respuesta.json()
 
-    assert {IDS[e["id"]].level.value for e in principiante} == {"principiante"}
-    assert len(avanzado) == len(IDS)
-    mancuernas = next(e for e in principiante if e["id"] == "press_banca_mancuernas")
+
+def test_el_catalogo_trae_todos_los_ejercicios(api):
+    catalogo = api.get("/exercises/catalog").json()
+
+    assert {e["id"] for e in catalogo} == set(IDS)
+    mancuernas = next(e for e in catalogo if e["id"] == "press_banca_mancuernas")
     assert mancuernas["mechanic"] == "compound"
     assert mancuernas["weight_step"] == 2.5 and mancuernas["how_to"]
-    assert all(e["weight_step"] is None for e in avanzado if e["equipment"] == "bodyweight")
+    assert all(e["weight_step"] is None for e in catalogo if e["equipment"] == "bodyweight")
 
 
-def test_se_guarda_como_propuesta_sin_llamar_a_la_ia_ni_tocar_el_plan(api):
+def test_guardarla_crea_la_semana_en_un_solo_paso_y_sin_ia(api):
     con_perfil(api)
 
-    respuesta = api.post("/proposals/manual", json=completa())
+    cuerpo = crear(api, completa())
 
-    assert respuesta.status_code == 201
-    cuerpo = respuesta.json()
-    assert cuerpo["manual"] is True and cuerpo["status"] == "pending"
-    assert (cuerpo["goal"], cuerpo["level"], cuerpo["split"]) == ("masa", "principiante", "full_body")
-    assert contar(api, AiCall) == 0 and contar(api, WeekPlan) == 0
+    assert (cuerpo["manual"], cuerpo["status"], cuerpo["week_number"]) == (True, "accepted", 1)
+    assert (cuerpo["goal"], cuerpo["level"], cuerpo["split"], cuerpo["warnings"]) == (None, None, None, [])
+    assert contar(api, AiCall) == 0
+    assert contar(api, Routine) == 1 and contar(api, WeekPlan) == 1
     primero = cuerpo["routine"]["days"][0]["exercises"][0]
     assert primero["primary_muscle"] == "chest" and primero["execution_notes"]
     assert [s["reps"] for s in primero["sets"]] == [10, 10, 10]
     assert primero["sets"][0]["target_weight_kg"] == 20
+    assert len(api.get(f"/weeks/{cuerpo['week_id']}/days/1").json()["exercises"]) == 6
+    assert api.get("/proposals/pending").status_code == 404
 
 
-def test_al_aceptarla_se_crea_la_rutina_y_la_semana(api):
+def test_la_rutina_queda_sin_objetivo_ni_nivel(api):
     con_perfil(api)
-    pid = api.post("/proposals/manual", json=completa()).json()["id"]
+    creada = crear(api, completa())
 
-    aceptada = api.post(f"/proposals/{pid}/accept")
+    en_lista = api.get("/routines").json()[0]
+    detalle = api.get(f"/routines/{creada['routine_id']}").json()
 
-    assert aceptada.status_code == 200 and aceptada.json()["week_number"] == 1
-    assert contar(api, Routine) == 1 and contar(api, WeekPlan) == 1
-    dia = api.get(f"/weeks/{aceptada.json()['week_id']}/days/1").json()
-    assert len(dia["exercises"]) == 6
+    assert en_lista["name"].startswith("Rutina manual · desde el ") and en_lista["manual"] is True
+    for rutina_ in (en_lista, detalle):
+        assert (rutina_["goal"], rutina_["level"], rutina_["days_per_week"]) == (None, None, 3)
+    ejercicio = api.get("/exercises").json()
+    if ejercicio:  # la evolución también se lee sin objetivo
+        assert api.get(f"/exercises/{ejercicio[0]['id']}/history").json()["points"][0]["goal"] is None
 
 
-def test_las_reglas_avisan_pero_no_bloquean(api):
+def test_va_de_1_a_7_dias_y_con_cualquier_ejercicio(api):
     con_perfil(api)
-
-    cuerpo = api.post(
-        "/proposals/manual",
-        json=pedido([item("press_banca_mancuernas")], [item("prensa_piernas")], [item("prensa_piernas")]),
-    ).json()
-
-    por_regla = {w["rule"]: w["message"] for w in cuerpo["warnings"]}
-    assert "espalda" in por_regla["R1"]
-    volumen = [w["message"] for w in cuerpo["warnings"] if w["rule"] == "R3"]
-    assert len(volumen) == 1  # agrupado, sin repetir los que ya nombra R1
-    assert "pecho (3)" in volumen[0] and "espalda" not in volumen[0]
-    assert "Peso" not in por_regla  # el peso es opcional
-    assert api.post(f"/proposals/{cuerpo['id']}/accept").status_code == 200
-
-
-def test_los_avisos_van_agrupados_por_tema():
-    """Uno por tema, no uno por día o por músculo, y ningún problema de las reglas se pierde."""
-    cardio = next(c.id for c in load_catalog() if c.kind.value == "cardio")
-    semanas = {
-        "un ejercicio por día": [[item(i)] for i in SEIS[:3]],
-        "todo junto el día 1": [[item(i, sets=6) for i in SEIS], [item(SEIS[0])], [item(cardio, sets=1, amount=60)]],
-        "un músculo muy cargado": [[item(SEIS[0], sets=10), item(SEIS[1])]] * 3,
-        "completa": [[item(i) for i in SEIS]] * 3,
-    }
-    for nombre, dias in semanas.items():
-        for goal in Goal:
-            pedida = ManualRoutineIn(goal=goal, level="avanzado", days=[{"exercises": d} for d in dias])
-            armada = build_routine(pedida.days, pedida.level)
-            avisos = manual_warnings(armada, goal, pedida.level)
-            original = validate_routine(armada, goal, pedida.level)
-            caso = (nombre, goal.value, [a.message for a in avisos])
-
-            esperadas = {i.rule for i in original.errors + original.warnings} - {"Peso"}
-            assert {a.rule for a in avisos} == esperadas, caso
-            for rule in ("R1", "R17", "R34"):
-                assert sum(a.rule == rule for a in avisos) <= 1, caso
-            assert len(avisos) <= 8, caso
-
-    corta = build_routine(ManualRoutineIn(goal="masa", level="avanzado", days=[
-        {"exercises": d} for d in semanas["un ejercicio por día"]]).days, Level.AVANZADO)
-    assert len(manual_warnings(corta, Goal.MASA, Level.AVANZADO)) == 4
+    avanzado = next(c.id for c in load_catalog() if c.level.value == "avanzado")
+    for dias in (1, 7):
+        creada = crear(api, pedido(*[[item(avanzado)]] * dias))
+        assert len(api.get(f"/weeks/{creada['week_id']}").json()["days"]) == dias
+        cerrar(api, creada["week_id"])
 
 
 def test_el_titulo_del_dia_sale_de_los_musculos(api):
@@ -147,15 +113,13 @@ def test_el_titulo_del_dia_sale_de_los_musculos(api):
 def test_rechaza_lo_que_no_se_puede_guardar(api):
     con_perfil(api)
     dia = [item("prensa_piernas")]
-    avanzado = next(c.id for c in load_catalog() if c.level.value != "principiante")
     malos = {
         "día vacío": pedido(dia, dia, []),
-        "dos días": pedido(dia, dia),
-        "siete días": pedido(*[dia] * 7),
+        "sin días": pedido(),
+        "ocho días": pedido(*[dia] * 8),
         "repetido en el día": pedido(dia, dia, dia + dia),
         "fuera del catálogo": pedido(dia, dia, [item("inventado")]),
-        "nivel más alto": pedido(dia, dia, [item(avanzado)]),
-        "demasiadas repeticiones": pedido(dia, dia, [item("prensa_piernas", amount=51)]),
+                "demasiadas repeticiones": pedido(dia, dia, [item("prensa_piernas", amount=51)]),
     }
     for nombre, cuerpo in malos.items():
         assert api.post("/proposals/manual", json=cuerpo).status_code == 422, nombre
@@ -165,28 +129,9 @@ def test_rechaza_lo_que_no_se_puede_guardar(api):
 def test_sin_perfil_o_con_una_semana_activa_no_se_puede(api):
     assert api.post("/proposals/manual", json=completa()).status_code == 409
     con_perfil(api)
-    pid = api.post("/proposals/manual", json=completa()).json()["id"]
-    api.post(f"/proposals/{pid}/accept")
+    crear(api, completa())
     assert api.post("/proposals/manual", json=completa()).status_code == 409
-
-
-def test_queda_una_sola_pendiente(api):
-    con_perfil(api)
-    api.post("/proposals/manual", json=completa())
-    segunda = api.post("/proposals/manual", json=completa()).json()["id"]
-    assert api.get("/proposals/pending").json()["id"] == segunda
-
-
-def test_no_se_cambia_con_el_cambio_de_ejercicio_de_la_ia(api):
-    con_perfil(api)
-    pid = api.post("/proposals/manual", json=completa()).json()["id"]
-    cambio = {"from_name": IDS["prensa_piernas"].name, "to_id": "sentadilla_goblet"}
-    assert api.post(f"/proposals/{pid}/swap", json=cambio).status_code == 409
-
-
-def aceptar(api, cuerpo):
-    pid = api.post("/proposals/manual", json=cuerpo).json()["id"]
-    return api.post(f"/proposals/{pid}/accept").json()
+    assert contar(api, Routine) == 1 and contar(api, PlanProposal) == 1
 
 
 def cerrar(api, semana):
@@ -196,7 +141,7 @@ def cerrar(api, semana):
 def propia_cerrada(api):
     """Una rutina propia aceptada y con su primera semana cerrada."""
     con_perfil(api)
-    aceptada = aceptar(api, completa())
+    aceptada = crear(api, completa())
     cerrar(api, aceptada["week_id"])
     return aceptada
 
@@ -220,7 +165,7 @@ def test_la_ia_no_propone_la_semana_de_una_rutina_propia(api, entorno, monkeypat
 
 def test_la_semana_siguiente_copia_la_anterior_con_el_peso_levantado(api):
     con_perfil(api)
-    aceptada = aceptar(api, completa())
+    aceptada = crear(api, completa())
     base = f"/weeks/{aceptada['week_id']}/days/1"
     banca = api.get(base).json()["exercises"][0]
     # Dos series con 22,5 y una con 25: arranca en el peso de más series, no en el máximo.
@@ -231,7 +176,7 @@ def test_la_semana_siguiente_copia_la_anterior_con_el_peso_levantado(api):
 
     copia = api.get(f"/routines/{aceptada['routine_id']}/next-week").json()
 
-    assert (copia["week_number"], copia["goal"], copia["level"]) == (2, "masa", "principiante")
+    assert copia["week_number"] == 2
     assert [[e["catalog_id"] for e in d] for d in copia["days"]] == [SEIS] * 3
     dia1, dia2 = copia["days"][0][0], copia["days"][1][0]
     assert (dia1["sets"], dia1["amount"], dia1["weight_kg"], dia1["rest_seconds"]) == (3, 10, 22.5, 90)
@@ -244,42 +189,57 @@ def test_la_semana_siguiente_copia_la_anterior_con_el_peso_levantado(api):
 def test_la_semana_2_queda_en_la_misma_rutina_y_sin_ia(api):
     aceptada = propia_cerrada(api)
     copia = api.get(f"/routines/{aceptada['routine_id']}/next-week").json()
-    # Solo cambia el Día 2: se compara día por día, no con la primera vez que aparece.
     copia["days"][1][0]["weight_kg"] = 22.5
     fuera = copia["days"][2].pop()
 
-    # El objetivo y el nivel son los de la rutina aunque se pidan otros.
-    creada = api.post("/proposals/manual", json=como_pedido(copia, goal="fuerza", level="avanzado")).json()
+    segunda = crear(api, como_pedido(copia))
 
-    assert (creada["manual"], creada["kind"], creada["routine_id"]) == (True, "week_close", aceptada["routine_id"])
-    assert (creada["goal"], creada["level"]) == ("masa", "principiante")
-    cambios = api.get(f"/proposals/{creada['id']}/changes").json()
-    assert cambios["base_week_number"] == 1
-    distintos = [(c["day_index"], c["load"]) for c in cambios["exercises"] if c["status"] != "igual"]
-    assert cambios["by_day"] is True and distintos == [(2, "sube")]
-    assert cambios["removed"] == [f"{IDS[fuera['catalog_id']].name} · día 3"]
-    segunda = api.post(f"/proposals/{creada['id']}/accept").json()
-    assert (segunda["week_number"], segunda["routine_id"]) == (2, aceptada["routine_id"])
+    assert (segunda["manual"], segunda["kind"], segunda["week_number"]) == (True, "week_close", 2)
+    assert segunda["routine_id"] == aceptada["routine_id"]
+    dia2 = api.get(f"/weeks/{segunda['week_id']}/days/2").json()
+    assert float(dia2["exercises"][0]["sets"][0]["target_weight_kg"]) == 22.5
+    dia3 = api.get(f"/weeks/{segunda['week_id']}/days/3").json()
+    assert IDS[fuera["catalog_id"]].name not in [e["name"] for e in dia3["exercises"]]
     assert contar(api, Routine) == 1 and contar(api, AiCall) == 0
 
     cerrar(api, segunda["week_id"])  # y sigue siendo propia en la semana 3
     assert api.get(f"/routines/{aceptada['routine_id']}/next-week").json()["week_number"] == 3
 
 
+def test_la_semana_siguiente_puede_tener_otra_cantidad_de_dias(api):
+    aceptada = propia_cerrada(api)
+    copia = api.get(f"/routines/{aceptada['routine_id']}/next-week").json()
+
+    crear(api, como_pedido({**copia, "days": copia["days"] + copia["days"][:1]}))
+
+    assert api.get("/routines").json()[0]["days_per_week"] == 4
+
+
+def test_una_rutina_manual_de_antes_conserva_su_objetivo_y_su_nivel(api):
+    aceptada = propia_cerrada(api)
+    with api.session() as db:
+        vieja = db.get(Routine, aceptada["routine_id"])
+        vieja.goal, vieja.level = Goal.FUERZA, Level.AVANZADO
+        db.commit()
+    copia = api.get(f"/routines/{aceptada['routine_id']}/next-week").json()
+
+    segunda = crear(api, como_pedido(copia))
+
+    assert (segunda["goal"], segunda["level"]) == ("fuerza", "avanzado")
+
+
 def test_no_se_puede_copiar_ni_continuar_lo_que_no_corresponde(api):
     con_perfil(api)
-    aceptada = aceptar(api, completa())
+    aceptada = crear(api, completa())
     ruta = f"/routines/{aceptada['routine_id']}/next-week"
     assert api.get(ruta).status_code == 409  # la semana sigue activa
     cerrar(api, aceptada["week_id"])
     copia = api.get(ruta).json()
 
-    cuatro = como_pedido({**copia, "days": copia["days"] + copia["days"][:1]})
-    assert api.post("/proposals/manual", json=cuatro).status_code == 422
     assert api.post("/proposals/manual", json=completa(routine_id=9999)).status_code == 404
     assert api.get("/routines/9999/next-week").status_code == 404
 
-    otra = aceptar(api, completa())  # una rutina más nueva: la anterior terminó
+    otra = crear(api, completa())  # una rutina más nueva: la anterior terminó
     cerrar(api, otra["week_id"])
     assert api.get(ruta).status_code == 409
     assert api.post("/proposals/manual", json=como_pedido(copia)).status_code == 409

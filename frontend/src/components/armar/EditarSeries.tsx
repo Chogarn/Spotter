@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, Minus, Plus } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronLeft, Minus, Plus, Trash2 } from "lucide-react";
 import { useId, useState } from "react";
 
 import { EQUIPO } from "@/components/CambiarEjercicio";
@@ -8,23 +8,28 @@ import { InfoEjercicio } from "@/components/InfoEjercicio";
 import { Button } from "@/components/ui/button";
 import { type EjercicioCatalogo, itemInicial, type ItemArmado, MEDIDA, MUSCULO } from "@/lib/armar";
 
-// Pantalla completa con los números de un ejercicio. Todas las series son iguales (decisión 160).
+// Pantalla completa con los números de un ejercicio. Todas las series son iguales (decisión 160). Si el
+// ejercicio ya está en el día, también se mueve o se quita desde acá.
 export function EditarSeries({
   ejercicio,
-  objetivo,
   item,
   accion,
   onGuardar,
   onCerrar,
+  onSubir,
+  onBajar,
+  onQuitar,
 }: {
   ejercicio: EjercicioCatalogo;
-  objetivo: string; // define los números con los que arranca
   item: ItemArmado | null; // vacío: recién elegido
   accion: string;
   onGuardar: (item: ItemArmado) => void;
   onCerrar: () => void;
+  onSubir?: () => void; // vacío: ya es el primero
+  onBajar?: () => void;
+  onQuitar?: () => void; // vacío: todavía no está en el día
 }) {
-  const [valores, setValores] = useState(() => item ?? itemInicial(ejercicio, objetivo));
+  const [valores, setValores] = useState(() => item ?? itemInicial(ejercicio));
   const medida = MEDIDA[ejercicio.kind];
   const cambiar = (cambio: Partial<ItemArmado>) => setValores((v) => ({ ...v, ...cambio }));
 
@@ -67,6 +72,23 @@ export function EditarSeries({
           <p className="text-sm text-muted-foreground">
             El peso es opcional: lo podés dejar vacío y ajustarlo al entrenar.
           </p>
+        )}
+
+        {onQuitar && (
+          <div className="mt-4 mb-6 flex flex-wrap gap-2">
+            <Button type="button" variant="outline" disabled={!onSubir} onClick={onSubir}>
+              <ArrowUp aria-hidden="true" />
+              Subir
+            </Button>
+            <Button type="button" variant="outline" disabled={!onBajar} onClick={onBajar}>
+              <ArrowDown aria-hidden="true" />
+              Bajar
+            </Button>
+            <Button type="button" variant="outline" className="ml-auto text-destructive" onClick={onQuitar}>
+              <Trash2 aria-hidden="true" />
+              Quitar
+            </Button>
+          </div>
         )}
 
         <Button size="xl" type="button" className="mt-auto w-full" onClick={() => onGuardar(valores)}>

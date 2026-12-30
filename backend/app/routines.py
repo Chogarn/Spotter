@@ -16,9 +16,9 @@ GOAL_LABEL = {
 }
 
 
-def auto_name(goal: Goal, start: date, taken: set[str]) -> str:
-    """"Fuerza · desde el 9/10"; si ya existe uno igual, le suma el número: "... 2", "... 3"."""
-    base = f"{GOAL_LABEL[goal]} · desde el {start.day}/{start.month}"
+def auto_name(goal: Goal | None, start: date, taken: set[str]) -> str:
+    """"Fuerza · desde el 9/10", o "Rutina manual · ..." si no tiene objetivo; si ya existe uno igual, le suma el número: "... 2", "... 3"."""
+    base = f"{GOAL_LABEL[goal] if goal else 'Rutina manual'} · desde el {start.day}/{start.month}"
     if base not in taken:
         return base
     number = 2
@@ -28,7 +28,7 @@ def auto_name(goal: Goal, start: date, taken: set[str]) -> str:
 
 
 def create_routine(
-    db: Session, user_id: int, goal: Goal, level: Level, days: int | None = None,
+    db: Session, user_id: int, goal: Goal | None, level: Level | None, days: int | None = None,
     minutes: int | None = None, split: RoutineSplit | None = None,
 ) -> Routine:
     """Crea la rutina con nombre automático. No hace commit."""

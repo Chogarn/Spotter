@@ -39,10 +39,10 @@ export function InfoRutina({
   }
 
   const filas: [string, string][] = [
-    ["Objetivo", goalText[rutina.goal] ?? rutina.goal],
-    ["Nivel", rutina.level],
+    ...(rutina.goal ? [["Objetivo", goalText[rutina.goal] ?? rutina.goal] as [string, string]] : []),
+    ...(rutina.level ? [["Nivel", rutina.level] as [string, string]] : []),
     ["Días por semana", rutina.days_per_week ? String(rutina.days_per_week) : "—"],
-    ["Estructura", rutina.split_type ? splitText[rutina.split_type] : "—"],
+    ...(rutina.split_type ? [["Estructura", splitText[rutina.split_type]] as [string, string]] : []),
     ["Lleva", `${rutina.week_count} ${rutina.week_count === 1 ? "semana" : "semanas"}`],
     ["Creada el", shortDate(rutina.created_at)],
     ["Estado", activa ? (rutina.has_active_week ? "Activa · semana en curso" : "Activa") : "Terminada"],

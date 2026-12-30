@@ -38,7 +38,7 @@ export default function MisRutinasPage() {
       {!rutinas && !error && <CargandoDiscos />}
       {rutinas && rutinas.length === 0 && (
         <p className="text-muted-foreground">
-          Todavía no tenés rutinas. Creá la primera desde Inicio: la IA la arma según tu nivel y tu objetivo.
+          Todavía no tenés rutinas. Creá la primera desde Inicio: con la IA o a mano.
         </p>
       )}
       {rutinas && rutinas.length > 0 && (
@@ -53,7 +53,7 @@ export default function MisRutinasPage() {
                 )}
               >
                 {/* El aro del ícono dice el estado: rojo = con semana en curso, gris = sin semana en curso (decisión 77). */}
-                <IconoObjetivo objetivo={r.goal} tamano="md" aro={r.has_active_week ? "rojo" : "gris"} />
+                <IconoObjetivo objetivo={r.goal ?? "manual"} tamano="md" aro={r.has_active_week ? "rojo" : "gris"} />
                 {/* El nombre y el nivel: el estado lo dice el aro del ícono y el resto (días, estructura) se ve en
                     el ⓘ o al entrar a la rutina. */}
                 <span className="sr-only">
@@ -65,7 +65,7 @@ export default function MisRutinasPage() {
                     {nombreCorto(r.name)}
                   </span>
                   <span className="mt-2 flex items-center gap-3 text-sm text-muted-foreground">
-                    <span className="truncate">{r.level}</span>
+                    <span className="truncate">{r.level ?? `${r.days_per_week} ${r.days_per_week === 1 ? "día" : "días"}`}</span>
                     {r.id === actualId ? (
                       <span className="shrink-0 rounded-full bg-disco-amarillo px-2.5 py-0.5 text-xs font-medium text-disco-tinta">
                         Activa

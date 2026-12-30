@@ -4,11 +4,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import distinct, func, select
 from sqlalchemy.orm import Session, selectinload
 
-from app.ai.manual import selectable, weight_step
+from app.ai.catalog import load_catalog
+from app.ai.manual import weight_step
 from app.ai.plan_writer import normalize_name
 from app.db import get_db
 from app.deps import get_current_user
-from app.enums import ExerciseKind, Level
+from app.enums import ExerciseKind
 from app.models import (
     Exercise,
     PlanDay,
@@ -55,8 +56,8 @@ def list_exercises(
 
 
 @router.get("/catalog", response_model=list[CatalogExerciseOut])
-def list_catalog(level: Level, user: User = Depends(get_current_user)) -> list[CatalogExerciseOut]:
-    """Los ejercicios que se pueden elegir al armar la rutina propia (decisión 160)."""
+def list_catalog(user: User = Depends(get_current_user)) -> list[CatalogExerciseOut]:
+    """Los ejercicios que se pueden elegir en la rutina manual: todo el catálogo (decisión 164)."""
     return [
         CatalogExerciseOut(
             id=c.id,
@@ -69,7 +70,7 @@ def list_catalog(level: Level, user: User = Depends(get_current_user)) -> list[C
             aliases=c.aliases,
             weight_step=weight_step(c),
         )
-        for c in sorted(selectable(level), key=lambda c: normalize_name(c.name))
+        for c in sorted(load_catalog(), key=lambda c: normalize_name(c.name))
     ]
 
 
@@ -159,7 +160,7 @@ def exercise_timeline(
             week_start=week.week_start if isinstance(week.week_start, date) else None,
             routine_id=week.routine_id,
             routine_name=week.routine.name,
-            goal=week.routine.goal.value,
+            goal=week.routine.goal.value if week.routine.goal else None,
             value=best_of_week(exercise.kind, entries, by_weight),
         )
         for week, number, entries in raw

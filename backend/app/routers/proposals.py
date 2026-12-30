@@ -17,7 +17,7 @@ from app.ai.generate import (
 from app.ai.catalog import find
 from app.ai.changes import compare
 from app.ai.history import last_closed_week
-from app.ai.manual import ManualError, build_routine, infer_split, manual_warnings
+from app.ai.manual import ManualError, build_routine
 from app.ai.plan_writer import active_week, write_plan
 from app.ai.routine import RoutineProposal
 from app.ai.rules import allowed_days, estimate_day_minutes, validate_routine
@@ -207,9 +207,8 @@ def generate(
         ) from None
 
 
-def continued_manual_routine(db: Session, user: User, routine_id: int, days: int) -> Routine:
-    """La rutina propia que se continúa (decisión 162): la más reciente, armada por la persona y con
-    la misma cantidad de días que su última semana."""
+def continued_manual_routine(db: Session, user: User, routine_id: int) -> Routine:
+    """La rutina propia que se continúa (decisión 162): la más reciente y armada por la persona."""
     routine = db.get(Routine, routine_id)
     if routine is None or routine.user_id != user.id:
         raise HTTPException(status_code=404, detail="No existe esa rutina")
@@ -219,11 +218,6 @@ def continued_manual_routine(db: Session, user: User, routine_id: int, days: int
         raise HTTPException(
             status_code=409,
             detail="Esa rutina ya terminó: solo se continúa la más reciente. Empezá una rutina nueva.",
-        )
-    last = last_closed_week(db, routine.id)
-    if last is not None and len(last.days) != days:
-        raise HTTPException(
-            status_code=422, detail=f"La semana siguiente lleva los mismos {len(last.days)} días que la anterior"
         )
     return routine
 
@@ -235,29 +229,28 @@ def create_manual(
     db: Session = Depends(get_db),
 ) -> ProposalOut:
     """La semana que armó la persona: la primera de una rutina nueva (decisión 160) o la siguiente de
-    una rutina propia (decisión 162). Sin IA: queda pendiente, como las demás, y se
-    escribe en el plan recién al aceptarla. Las reglas de entrenamiento avisan pero no bloquean."""
+    una rutina propia (decisión 162). Sin IA, sin avisos y sin revisión: guardarla la deja lista para
+    entrenar (decisión 164). La propuesta queda aceptada: es lo que dice que la rutina es propia."""
     if user.profile is None:
         raise HTTPException(status_code=409, detail="Completá tu perfil primero")
     if active_week(db, user.id) is not None:
         raise HTTPException(status_code=409, detail="Ya tenés una semana activa")
-    goal, level = data.goal, data.level
+    # Las rutinas manuales anteriores a la decisión 164 conservan su objetivo y su nivel.
+    goal = level = None
     if data.routine_id is not None:
-        plan_routine = continued_manual_routine(db, user, data.routine_id, len(data.days))
+        plan_routine = continued_manual_routine(db, user, data.routine_id)
         goal, level = plan_routine.goal, plan_routine.level
-    require_allowed_days(level, len(data.days))
     try:
-        routine = build_routine(data.days, level)
+        routine = build_routine(data.days)
     except ManualError as error:
         raise HTTPException(status_code=422, detail=str(error)) from None
-    return to_out(
-        save_proposal(
-            db, user, routine, manual_warnings(routine, goal, level), goal, level,
-            routine_id=data.routine_id, days=len(data.days), split=infer_split(routine, goal, level),
-            kind=ProposalKind.GENERATE if data.routine_id is None else ProposalKind.WEEK_CLOSE,
-            manual=True,
-        )
+    proposal = save_proposal(
+        db, user, routine, [], goal, level,
+        routine_id=data.routine_id, days=len(data.days),
+        kind=ProposalKind.GENERATE if data.routine_id is None else ProposalKind.WEEK_CLOSE,
+        manual=True, commit=False,
     )
+    return apply_proposal(db, user, proposal)
 
 
 # /pending va antes que /{proposal_id}, si no "pending" se tomaría como un id.
@@ -337,6 +330,8 @@ def get_alternatives(
     proposal = get_own_proposal(db, user, proposal_id)
     require_pending(proposal)
     changes = proposal.proposed_changes
+    if changes.get("manual"):
+        raise HTTPException(status_code=409, detail="Esta rutina la armaste vos: cambiala con Seguir editando")
     routine = RoutineProposal.model_validate(changes["routine"])
     try:
         options = alternatives(routine, name, Goal(changes["goal"]), Level(changes["level"]))
@@ -417,7 +412,11 @@ def accept(
     require_pending(proposal)
     if active_week(db, user.id) is not None:
         raise HTTPException(status_code=409, detail="Ya tenés una semana activa")
+    return apply_proposal(db, user, proposal)
 
+
+def apply_proposal(db: Session, user: User, proposal: PlanProposal) -> ProposalOut:
+    """Escribe la propuesta en el plan: crea la semana activa y, si es nueva, la rutina."""
     routine = RoutineProposal.model_validate(proposal.proposed_changes["routine"])
     changes = proposal.proposed_changes
     if changes.get("routine_id") is not None:
@@ -427,7 +426,8 @@ def accept(
     else:
         # Recién acá nace la rutina nueva: si el usuario descarta la propuesta, no queda nada.
         plan_routine = create_routine(
-            db, user.id, Goal(changes["goal"]), Level(changes["level"]), changes.get("days"),
+            db, user.id, Goal(changes["goal"]) if changes["goal"] else None,
+            Level(changes["level"]) if changes["level"] else None, changes.get("days"),
             changes.get("minutes"), RoutineSplit(changes["split"]) if changes.get("split") else None,
         )
     # Al continuar con otra cantidad de días, la rutina se queda con la nueva (decisión 52).
@@ -435,6 +435,8 @@ def accept(
         plan_routine.days_per_week = changes["days"]
     if changes.get("split") is not None:
         plan_routine.split_type = RoutineSplit(changes["split"])
+    elif changes.get("manual"):
+        plan_routine.split_type = None  # la rutina manual no sigue una estructura (decisión 164)
     week = write_plan(db, user.id, routine, plan_routine)
     proposal.week_plan_id = week.id
     proposal.status = ProposalStatus.ACCEPTED

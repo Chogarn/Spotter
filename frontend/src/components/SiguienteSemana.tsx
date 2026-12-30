@@ -7,6 +7,7 @@ import { apiFetch, type Routine, type RoutineDetail, type WeekSummary } from "@/
 import { Button } from "@/components/ui/button";
 
 import { GenerarRutina } from "./GenerarRutina";
+import { abrirRutinaManual } from "./NuevaRutina";
 
 // Lo que se muestra cuando no hay una semana activa (decisión 66), igual en Inicio y en Entrenar:
 // la última semana cerrada y dos opciones claras, "Generar la semana siguiente" (continúa esa
@@ -40,7 +41,8 @@ export function useUltimaSemana(): UltimaSemana | null | undefined {
 }
 
 // Los botones. Sin ninguna rutina todavía, queda el "Generar rutina" de siempre. En Inicio no va
-// "Empezar una rutina nueva" (`conRutinaNueva={false}`): ahí ya está la tarjeta "Nueva rutina".
+// empezar una rutina nueva (`conRutinaNueva={false}`): ahí ya están las tarjetas "Rutina con IA" y
+// "Rutina manual".
 export function OpcionesSiguiente({
   ultima,
   onConflict,
@@ -50,8 +52,18 @@ export function OpcionesSiguiente({
   onConflict: () => void;
   conRutinaNueva?: boolean;
 }) {
+  const manual = conRutinaNueva && (
+    <Button type="button" size="xl" variant="outline" className="w-full" onClick={abrirRutinaManual}>
+      Rutina manual
+    </Button>
+  );
   if (!ultima) {
-    return <GenerarRutina etiqueta="Generar rutina" onConflict={onConflict} />;
+    return (
+      <div className="grid gap-2.5">
+        <GenerarRutina etiqueta="Generar rutina con IA" onConflict={onConflict} />
+        {manual}
+      </div>
+    );
   }
   return (
     <div className="grid gap-2.5">
@@ -70,8 +82,9 @@ export function OpcionesSiguiente({
         <GenerarRutina etiqueta="Generar la semana siguiente" continuar={ultima.rutina.id} onConflict={onConflict} />
       )}
       {conRutinaNueva && (
-        <GenerarRutina etiqueta="Empezar una rutina nueva" soloNueva variante="outline" onConflict={onConflict} />
+        <GenerarRutina etiqueta="Rutina nueva con IA" soloNueva variante="outline" onConflict={onConflict} />
       )}
+      {manual}
     </div>
   );
 }

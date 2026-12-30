@@ -1,6 +1,6 @@
 "use client";
 
-import { CalendarCheck, CalendarDays, ChartLine, Lightbulb, ListChecks, Scale, Sparkles } from "lucide-react";
+import { CalendarCheck, CalendarDays, ChartLine, Lightbulb, ListChecks, PencilLine, Scale, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -145,10 +145,14 @@ export default function Inicio() {
         <nav aria-label="Accesos rápidos">
           <h2 className="mt-0 mb-2 text-xl">Tus rutinas</h2>
           <div className="mb-5 grid grid-cols-2 gap-2.5">
-            <TarjetaAcceso href="/rutinas" Icono={ListChecks} texto="Tus rutinas" />
-            {/* Abre directo el asistente de rutina nueva; con una semana en curso, avisa. */}
+            <TarjetaAcceso href="/rutinas" Icono={ListChecks} texto="Tus rutinas" className="col-span-2" />
+            {/* Dos entradas separadas (decisión 164): el asistente de la IA y la planilla en blanco. Con una
+                semana en curso, las dos avisan. */}
             <NuevaRutina hayActiva={semana !== null}>
-              {(abrir) => <TarjetaAcceso onClick={abrir} disabled={cargando} Icono={Sparkles} texto="Nueva rutina" />}
+              {(abrir) => <TarjetaAcceso onClick={abrir} disabled={cargando} Icono={Sparkles} texto="Rutina con IA" />}
+            </NuevaRutina>
+            <NuevaRutina manual hayActiva={semana !== null}>
+              {(abrir) => <TarjetaAcceso onClick={abrir} disabled={cargando} Icono={PencilLine} texto="Rutina manual" />}
             </NuevaRutina>
           </div>
           <h2 className="mt-0 mb-2 text-xl">Tu progreso</h2>

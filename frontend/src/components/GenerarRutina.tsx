@@ -9,22 +9,13 @@ import { Button } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { ErrorGeneracion, MOTIVOS, type MotivoFallo } from "@/components/ErrorGeneracion";
 import { FraseDeCarga } from "@/components/FraseDeCarga";
-import {
-  borrarBorrador as borrarRutinaArmada,
-  guardarBorrador as guardarRutinaArmada,
-  leerBorrador as leerRutinaArmada,
-  pedirUsuario,
-  type RutinaArmada,
-} from "@/lib/armar";
-import { goalText } from "@/lib/format";
 import { IconoNivel } from "@/components/IconoNivel";
 import { IconoObjetivo } from "@/components/IconoObjetivo";
 
-type Paso = "eleccion" | "camino" | "objetivo" | "nivel" | "tiempo" | "dias" | "split";
+type Paso = "eleccion" | "objetivo" | "nivel" | "tiempo" | "dias" | "split";
 type Split = "full_body" | "upper_lower" | "ppl";
 const TITULOS: Record<Paso, string> = {
   eleccion: "¿Qué querés hacer?",
-  camino: "¿Quién arma tu rutina?",
   objetivo: "¿Cuál es tu objetivo?",
   nivel: "¿Cuál es tu nivel?",
   tiempo: "¿Cuánto querés que dure cada sesión?",
@@ -73,20 +64,11 @@ const SPLIT_ETIQUETAS: Record<Split, { titulo: string; detalle: string }> = {
 // El paso del tiempo está oculto (PEDIR_TIEMPO) y conserva su propia ayuda.
 const PARA_QUE: Partial<Record<Paso, string>> = {
   eleccion:
-    "Si continuás, la IA mira tu última semana (lo que hiciste contra lo que tocaba) y ajusta pesos y series. Si empezás una nueva, elegís si la arma ella o vos.",
-  camino:
-    "Si la arma la IA, también te propone las semanas siguientes según lo que hiciste. Si la armás vos, las siguientes las ajustás vos.",
+    "Si continuás, la IA mira tu última semana (lo que hiciste contra lo que tocaba) y ajusta pesos y series. Si empezás una nueva, te pregunta tu objetivo, tu nivel, los días y la estructura.",
   objetivo: "Define cuánta fuerza y cuánto cardio lleva tu rutina, y con cuántas series y repeticiones.",
   nivel: "Define qué ejercicios puede elegir la IA: nunca uno de un nivel más alto que el tuyo.",
   dias: "La IA arma exactamente esos días y reparte las series para que cada grupo grande se entrene al menos dos veces por semana.",
   split: "Es cómo se reparten los músculos entre los días.",
-};
-
-// Lo mismo, cuando la rutina la arma la persona (decisión 160).
-const PARA_QUE_PROPIA: Partial<Record<Paso, string>> = {
-  objetivo: "Define con qué series, repeticiones y descanso arranca cada ejercicio (los podés cambiar) y qué te avisamos.",
-  nivel: "Define qué ejercicios te mostramos: nunca uno de un nivel más alto que el tuyo.",
-  dias: "Después elegís los ejercicios de cada día.",
 };
 
 function ayudaCompatibilidad(nivel: string, objetivo: string, dias: number | null): string {
@@ -196,9 +178,6 @@ export function GenerarRutina({
   // Rutinas que se pueden continuar (null = cargando). `eleccion`: id de una rutina o "nueva".
   const [rutinas, setRutinas] = useState<Routine[] | null>(null);
   const [eleccion, setEleccion] = useState("");
-  // Quién arma una rutina nueva (decisión 160): la IA, la persona, o seguir lo que dejó a medias.
-  const [camino, setCamino] = useState<"" | "ia" | "propia" | "borrador">("");
-  const [borrador, setBorrador] = useState<RutinaArmada | null>(null);
   const [nivel, setNivel] = useState("");
   const [objetivo, setObjetivo] = useState("");
   // Cuántos días por semana: obligatorio. Al continuar, viene la cantidad actual de la rutina.
@@ -239,22 +218,17 @@ export function GenerarRutina({
   const hayEleccion = !soloNueva && !continuando && rutinas !== null && rutinas.length > 0;
   const pasos: Paso[] = [
     ...(hayEleccion ? (["eleccion"] as const) : []),
-    ...(eleccion === "nueva" ? (["camino"] as const) : []),
-    ...(eleccion === "nueva" && camino !== "borrador" ? (["objetivo", "nivel"] as const) : []),
+    ...(eleccion === "nueva" ? (["objetivo", "nivel"] as const) : []),
     ...(PEDIR_TIEMPO ? (["tiempo"] as const) : []),
-    ...(eleccion === "nueva" && camino === "borrador" ? [] : (["dias"] as const)),
-    // La estructura solo la necesita la IA: quien arma su rutina la define al elegir los ejercicios.
-    ...(eleccion !== "nueva" || camino === "ia" || camino === "" ? (["split"] as const) : []),
+    "dias",
+    "split",
   ];
   const actual = pasos.includes(paso) ? paso : pasos[0];
   const indice = pasos.indexOf(actual);
   const ultimo = indice === pasos.length - 1;
-  const conIA = eleccion !== "nueva" || camino === "ia";
   const pasoListo =
     actual === "eleccion"
       ? eleccion !== ""
-      : actual === "camino"
-        ? camino !== ""
       : actual === "objetivo"
         ? objetivo !== ""
         : actual === "nivel"
@@ -299,11 +273,10 @@ export function GenerarRutina({
       ? continuar === undefined && Boolean(b.objetivo && b.nivel)
       : !soloNueva && rutina !== undefined && (continuar === undefined || String(continuar) === b.eleccion);
     if (!vale) return;
-    const nivelB = b.eleccion === "nueva" ? b.nivel : rutina!.level;
-    const objetivoB = b.eleccion === "nueva" ? b.objetivo : rutina!.goal;
+    const nivelB = b.eleccion === "nueva" ? b.nivel : (rutina!.level ?? "");
+    const objetivoB = b.eleccion === "nueva" ? b.objetivo : (rutina!.goal ?? "");
     if (!DIAS_PERMITIDOS.includes(b.dias) || !splitsPermitidos(nivelB, objetivoB, b.dias).includes(b.split)) return;
     setEleccion(b.eleccion);
-    if (b.eleccion === "nueva") setCamino("ia"); // este borrador es de una generación con la IA
     setObjetivo(b.eleccion === "nueva" ? b.objetivo : "");
     setNivel(b.eleccion === "nueva" ? b.nivel : "");
     setDias(b.dias);
@@ -328,12 +301,6 @@ export function GenerarRutina({
     setPreguntando(true);
     setPaso("eleccion");
     setEleccion("");
-    setCamino("");
-    setBorrador(null);
-    // Si dejó una rutina a medio armar en este aparato, se le ofrece seguirla.
-    pedirUsuario()
-      .then((id) => setBorrador(leerRutinaArmada(id)))
-      .catch(() => {});
     setObjetivo("");
     setNivel("");
     setDias(null);
@@ -361,8 +328,8 @@ export function GenerarRutina({
         if (!rutina) throw new Error("No se encontró la rutina para continuar");
         setEleccion(String(rutina.id));
         setDias(diasGuardados(rutina.days_per_week));
-        setMinutos(minutosValidos(rutina.session_minutes ?? MINUTOS_HABITUAL, rutina.level));
-        setSplit(rutina.split_type ?? splitPredeterminado(diasGuardados(rutina.days_per_week), rutina.level, rutina.goal));
+        setMinutos(minutosValidos(rutina.session_minutes ?? MINUTOS_HABITUAL, rutina.level ?? ""));
+        setSplit(rutina.split_type ?? splitPredeterminado(diasGuardados(rutina.days_per_week), rutina.level ?? "", rutina.goal ?? ""));
       } else if (lista.length === 0) {
         setEleccion("nueva"); // sin rutinas no hay nada que continuar
       }
@@ -419,25 +386,6 @@ export function GenerarRutina({
     setPidiendo(false);
   }
 
-  // Abre la pantalla para elegir los ejercicios, con los días vacíos o con el borrador que había.
-  async function armar() {
-    setError("");
-    try {
-      if (camino === "propia" && dias !== null) {
-        const usuario = await pedirUsuario();
-        borrarRutinaArmada(usuario);
-        guardarRutinaArmada(usuario, { goal: objetivo, level: nivel, dias: Array.from({ length: dias }, () => []) });
-      }
-      // Se cierra el asistente: Next conserva esta pantalla y al volver seguiría abierto.
-      setPreguntando(false);
-      // Navegación completa, como al generar: en producción el router de Next a veces no abría la pantalla.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
-      window.location.assign("/rutina/armar");
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "No se pudo conectar con el servidor");
-    }
-  }
-
   function cancelar() {
     setPreguntando(false);
     setError("");
@@ -468,9 +416,7 @@ export function GenerarRutina({
           total={pasos.length}
           titulo={TITULOS[actual]}
           ayuda={
-            camino === "propia" && PARA_QUE_PROPIA[actual]
-              ? PARA_QUE_PROPIA[actual]
-              : actual === "tiempo"
+            actual === "tiempo"
               ? nivelActual === "principiante"
                 ? "Para empezar, hasta 60 minutos. Es el tiempo total, con descansos."
                 : "Lo habitual son 60 minutos. Es el tiempo total, con descansos."
@@ -483,11 +429,11 @@ export function GenerarRutina({
           onAtras={indice > 0 ? () => setPaso(pasos[indice - 1]) : cancelar}
           etiquetaAtras={indice > 0 ? "Volver" : "Cancelar"}
           onCancelar={cancelar}
-          onContinuar={ultimo ? (conIA ? generar : armar) : () => setPaso(pasos[indice + 1])}
-          continuar={!ultimo ? "Continuar" : conIA ? "Generar rutina" : camino === "borrador" ? "Seguir armando" : "Elegir ejercicios"}
+          onContinuar={ultimo ? generar : () => setPaso(pasos[indice + 1])}
+          continuar={ultimo ? "Generar rutina" : "Continuar"}
           deshabilitado={!pasoListo}
           error={error}
-          nota={ultimo && conIA ? "La IA propone y vos decidís: nada se guarda hasta que aceptes." : undefined}
+          nota={ultimo ? "La IA propone y vos decidís: nada se guarda hasta que aceptes." : undefined}
         >
           {actual === "eleccion" && (
             <GrupoOpciones etiqueta="¿Qué querés hacer?">
@@ -497,20 +443,6 @@ export function GenerarRutina({
               ))}
               <OpcionAsistente titulo="Empezar una rutina nueva" seleccionada={eleccion === "nueva"}
                 onElegir={() => elegir("nueva")} />
-            </GrupoOpciones>
-          )}
-          {actual === "camino" && (
-            <GrupoOpciones etiqueta="¿Quién arma tu rutina?">
-              {borrador && (
-                <OpcionAsistente titulo="Seguir con la que dejaste"
-                  detalle={`${goalText[borrador.goal] ?? borrador.goal} · ${borrador.level} · ${borrador.dias.length} días`}
-                  seleccionada={camino === "borrador"} onElegir={() => setCamino("borrador")} />
-              )}
-              <OpcionAsistente titulo="Que la arme la IA" detalle="Elegís objetivo, nivel, días y estructura"
-                seleccionada={camino === "ia"} onElegir={() => setCamino("ia")} />
-              <OpcionAsistente titulo="Armarla yo"
-                detalle={borrador ? "Empezás de cero: reemplaza a la que dejaste" : "Elegís los ejercicios de cada día"}
-                seleccionada={camino === "propia"} onElegir={() => setCamino("propia")} />
             </GrupoOpciones>
           )}
           {actual === "objetivo" && (

@@ -122,8 +122,6 @@ def get_next_week(
     entries = {k: e for day in week.days for k, e in day_entries(db, day).items()}
     return NextWeekOut(
         routine_id=routine.id,
-        goal=routine.goal,
-        level=routine.level,
         week_number=len(routine.weeks) + 1,
         days=[
             [
@@ -132,7 +130,7 @@ def get_next_week(
                 )
                 for c in day
             ]
-            for day in next_week_days(week, entries, routine.level)
+            for day in next_week_days(week, entries)
         ],
     )
 

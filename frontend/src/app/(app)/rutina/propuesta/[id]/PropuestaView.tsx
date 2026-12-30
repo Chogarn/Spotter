@@ -1,7 +1,7 @@
 "use client";
 
 import { tituloDia } from "@/lib/format";
-import { Check, Sparkles, TriangleAlert } from "lucide-react";
+import { Check, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { use, useEffect, useState } from "react";
@@ -43,7 +43,7 @@ export default function PropuestaView({
   const [trabajando, setTrabajando] = useState(false);
   const [aceptada, setAceptada] = useState(false);
   const [error, setError] = useState("");
-  const [pestana, setPestana] = useState<"semana" | "cambios" | "avisos">("semana");
+  const [pestana, setPestana] = useState<"semana" | "cambios">("semana");
   // Antes y después (#49): solo en una semana nueva; en la primera rutina viene sin base.
   const [cambios, setCambios] = useState<ProposalChanges | null>(null);
   // El día a la vista (uno por vez) y la tarjeta desplegada de ese día.
@@ -175,12 +175,11 @@ export default function PropuestaView({
   const tipos = Object.fromEntries(days.flatMap((d) => d.exercises.map((e) => [claveEjercicio(e.name), e.kind])));
   // Sin pestaña Avisos (decisión 134): los avisos del código (reparto, volumen, split, duración,
   // subidas de peso) siguen guardados en la propuesta, pero no se muestran. El resumen y las notas
-  // de la IA van arriba de la semana. La excepción es la rutina que armó la persona (decisión 160):
-  // ahí los avisos le dicen qué le falta.
+  // de la IA van arriba de la semana. Las propuestas `manual` son de antes de la decisión 164: hoy
+  // la rutina manual se guarda directo, sin pasar por acá.
   const pestanas: (typeof pestana)[] = [
     "semana",
     ...(conBase ? (["cambios"] as const) : []),
-    ...(propuesta.manual && propuesta.warnings.length > 0 ? (["avisos"] as const) : []),
   ];
 
   // Vuelve a la pantalla de armar, que la trae de esta propuesta. Navegación completa, como al llegar.
@@ -217,7 +216,7 @@ export default function PropuestaView({
       />
       <div style={{ ...contenedor, width: "100%", paddingTop: "1.25rem" }}>
 
-      {/* Pestañas: en una semana nueva, los cambios; en la que armó la persona, los avisos. */}
+      {/* Pestañas: en una semana nueva, los cambios. */}
       {pestanas.length > 1 && (
       <div role="tablist" aria-label="Propuesta" className="my-3 flex rounded-full bg-muted p-1">
         {pestanas.map((p) => (
@@ -232,7 +231,7 @@ export default function PropuestaView({
               pestana === p ? "bg-primary text-primary-foreground" : "text-foreground",
             )}
           >
-            {p === "semana" ? "Semana" : p === "cambios" ? `Cambios (${totalCambios})` : `Avisos (${propuesta.warnings.length})`}
+            {p === "semana" ? "Semana" : `Cambios (${totalCambios})`}
           </button>
         ))}
       </div>
@@ -311,18 +310,9 @@ export default function PropuestaView({
             <small className="text-muted-foreground">Los pesos son orientativos. La app no da consejo médico.</small>
           </p>
         </section>
-      ) : pestana === "cambios" && conBase ? (
+      ) : conBase && (
         <section role="tabpanel" aria-label="Cambios">
           <ListaCambios cambios={conBase} tipos={tipos} />
-        </section>
-      ) : (
-        <section role="tabpanel" aria-label="Avisos" className="grid gap-2.5">
-          <p className="m-0 text-muted-foreground">Son avisos: podés aceptarla igual.</p>
-          {propuesta.warnings.map((w, i) => (
-            <Aviso key={i} Icono={TriangleAlert}>
-              {w.message}
-            </Aviso>
-          ))}
         </section>
       )}
       {cambiando && (

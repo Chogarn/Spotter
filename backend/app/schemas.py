@@ -197,13 +197,10 @@ class ManualDayIn(BaseModel):
 
 
 class ManualRoutineIn(BaseModel):
-    """La semana que armó la persona. Los días van en orden: Día 1, Día 2..."""
+    """La semana que armó la persona (decisión 164). Los días van en orden: Día 1, Día 2..."""
 
-    goal: Goal
-    level: Level
-    days: list[ManualDayIn] = Field(min_length=3, max_length=6)
-    # Vacío: una rutina nueva. Con id: la semana siguiente de esa rutina propia (decisión 162), que
-    # conserva su objetivo y su nivel.
+    days: list[ManualDayIn] = Field(min_length=1, max_length=7)
+    # Vacío: una rutina nueva. Con id: la semana siguiente de esa rutina propia (decisión 162).
     routine_id: int | None = None
 
 
@@ -291,9 +288,9 @@ class ProposalOut(BaseModel):
     warnings: list[WarningOut]
     # La armó la persona (decisión 160), no la IA.
     manual: bool = False
-    # Con qué se armó: hace falta para seguir editándola.
-    goal: Goal
-    level: Level
+    # Vacíos en la rutina manual (decisión 164).
+    goal: Goal | None
+    level: Level | None
     # Al aceptar: qué quedó creado (la semana, su número y la rutina). En una pendiente, `routine_id`
     # es la rutina que continúa (vacío si es nueva).
     week_id: int | None = None
@@ -318,8 +315,6 @@ class NextWeekOut(BaseModel):
     """El punto de partida de la semana siguiente de una rutina propia: la anterior, copiada."""
 
     routine_id: int
-    goal: Goal
-    level: Level
     week_number: int
     days: list[list[NextWeekExerciseOut]]
 
@@ -345,8 +340,8 @@ class RoutineSummaryOut(BaseModel):
 
     id: int
     name: str
-    goal: Goal
-    level: Level
+    goal: Goal | None
+    level: Level | None
     week_count: int
     has_active_week: bool
     days_per_week: int | None
@@ -395,8 +390,8 @@ class WeekDayItemOut(BaseModel):
 class RoutineDetailOut(BaseModel):
     id: int
     name: str
-    goal: Goal
-    level: Level
+    goal: Goal | None
+    level: Level | None
     days_per_week: int | None
     session_minutes: int | None = None
     split_type: RoutineSplit | None = None
@@ -506,7 +501,7 @@ class TimelinePointOut(BaseModel):
     week_start: date | None
     routine_id: int
     routine_name: str
-    goal: str
+    goal: str | None
     value: float | None
 
 

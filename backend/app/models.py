@@ -98,11 +98,11 @@ class User(Base):
 
 
 class Routine(Base):
-    """Una rutina: un objetivo y un nivel, con las semanas que el usuario fue sumando."""
+    """Una rutina con las semanas que el usuario fue sumando."""
 
     __tablename__ = "routines"
     __table_args__ = (
-        CheckConstraint("days_per_week BETWEEN 2 AND 6", name="ck_routines_days_per_week"),
+        CheckConstraint("days_per_week BETWEEN 1 AND 7", name="ck_routines_days_per_week"),
         CheckConstraint("session_minutes BETWEEN 30 AND 120", name="ck_routines_session_minutes"),
     )
 
@@ -110,9 +110,10 @@ class Routine(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
     # Se arma solo ("Fuerza · desde el 9/10") y el usuario lo puede cambiar.
     name: Mapped[str] = mapped_column(String(100))
-    # Los elige el usuario al empezar la rutina; las semanas siguientes los heredan.
-    goal: Mapped[Goal] = mapped_column(enum_column(Goal))
-    level: Mapped[Level] = mapped_column(enum_column(Level))
+    # Los elige el usuario al empezar una rutina con la IA; las semanas siguientes los heredan.
+    # Vacíos en la rutina manual (decisión 164).
+    goal: Mapped[Goal | None] = mapped_column(enum_column(Goal))
+    level: Mapped[Level | None] = mapped_column(enum_column(Level))
     # Cuántos días por semana entrena (decisión 52). Lo elige el usuario al generar y lo puede
     # cambiar al continuar. Vacío solo en rutinas sin semanas (no debería pasar).
     days_per_week: Mapped[int | None] = mapped_column(SmallInteger)

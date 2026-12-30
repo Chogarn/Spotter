@@ -1,8 +1,8 @@
 import { apiFetch, type Proposal, type SessionUser } from "@/lib/api";
 
-// La rutina que arma la persona (decisión 160). Mientras la arma vive en un borrador de este
-// aparato, uno por usuario; al revisarla se guarda en el servidor como una propuesta. La semana
-// siguiente es la anterior copiada para ajustarla (decisión 162), con su propio borrador.
+// La rutina manual (decisiones 160 y 164): una planilla que empieza en blanco. Mientras se arma vive
+// en un borrador de este aparato, uno por usuario; "Guardar" crea la semana en el servidor. La
+// semana siguiente es la anterior copiada para ajustarla (decisión 162), con su propio borrador.
 
 export type EjercicioCatalogo = {
   id: string;
@@ -24,7 +24,24 @@ export type ItemArmado = {
   rest: number;
 };
 
-export type RutinaArmada = { goal: string; level: string; dias: ItemArmado[][] };
+// `origen`: de qué día de la semana anterior salió cada uno (vacío si es nuevo). Sirve para mostrar
+// "Semana pasada" aunque se quiten días.
+export type RutinaArmada = { dias: ItemArmado[][]; origen: (number | null)[] };
+
+export const MAX_DIAS = 7;
+
+// La planilla en blanco: el Día 1, sin ejercicios.
+export const EN_BLANCO: RutinaArmada = { dias: [[]], origen: [null] };
+
+export function agregarDia(r: RutinaArmada): RutinaArmada {
+  return r.dias.length >= MAX_DIAS ? r : { dias: [...r.dias, []], origen: [...r.origen, null] };
+}
+
+// Siempre queda al menos un día; los que siguen se corren un lugar.
+export function quitarDia(r: RutinaArmada, dia: number): RutinaArmada {
+  if (r.dias.length <= 1) return EN_BLANCO;
+  return { dias: r.dias.filter((_, i) => i !== dia), origen: r.origen.filter((_, i) => i !== dia) };
+}
 
 type SerieHecha = {
   reps: number | null;
@@ -36,8 +53,6 @@ type SerieHecha = {
 // `GET /routines/{id}/next-week`: la semana anterior de una rutina propia, lista para ajustarla.
 export type SemanaSiguiente = {
   routine_id: number;
-  goal: string;
-  level: string;
   week_number: number;
   days: {
     catalog_id: string;
@@ -51,8 +66,7 @@ export type SemanaSiguiente = {
 
 export function desdeSemana(semana: SemanaSiguiente): RutinaArmada {
   return {
-    goal: semana.goal,
-    level: semana.level,
+    origen: semana.days.map((_, i) => i),
     dias: semana.days.map((d) =>
       d.map((e) => ({ id: e.catalog_id, sets: e.sets, amount: e.amount, weight: e.weight_kg, rest: e.rest_seconds })),
     ),
@@ -102,27 +116,21 @@ export const MEDIDA = {
   cardio: { etiqueta: "Minutos", max: 180, paso: 5 },
 } as const;
 
-// Con qué números arranca un ejercicio recién elegido: tabla aprobada por el usuario (decisión 160),
-// dentro de los rangos de R4, R8 y R25. La persona los cambia como quiera.
-const INICIAL: Record<string, { series: number; reps: number; descansoCompuesto: number }> = {
-  masa: { series: 3, reps: 10, descansoCompuesto: 120 },
-  fuerza: { series: 3, reps: 5, descansoCompuesto: 180 },
-  perder_grasa: { series: 2, reps: 10, descansoCompuesto: 120 },
-  mantenerme_activo: { series: 3, reps: 10, descansoCompuesto: 120 },
-};
+// Con qué números arranca un ejercicio recién elegido, sin peso (decisión 164). La persona los
+// cambia como quiera.
+const DESCANSO_COMPUESTO = 120;
 const DESCANSO_ACCESORIO = 90;
 
-export function itemInicial(ejercicio: EjercicioCatalogo, objetivo: string): ItemArmado {
+export function itemInicial(ejercicio: EjercicioCatalogo): ItemArmado {
   const { id, kind, mechanic } = ejercicio;
   if (kind === "cardio") return { id, sets: 1, amount: 20, weight: null, rest: 0 };
-  const { series, reps, descansoCompuesto } = INICIAL[objetivo] ?? INICIAL.masa;
   const compuesto = kind === "strength" && mechanic === "compound";
   return {
     id,
-    sets: series,
-    amount: kind === "isometric" ? 30 : reps,
+    sets: 3,
+    amount: kind === "isometric" ? 30 : 10,
     weight: null,
-    rest: compuesto ? descansoCompuesto : DESCANSO_ACCESORIO,
+    rest: compuesto ? DESCANSO_COMPUESTO : DESCANSO_ACCESORIO,
   };
 }
 
@@ -142,10 +150,9 @@ export function leerBorrador(usuario: number, continua?: Continuacion | null): R
       b?.v === 1 &&
       numero(b.t) &&
       Date.now() - b.t < VIGENCIA_MS &&
-      typeof b.goal === "string" &&
-      typeof b.level === "string" &&
       Array.isArray(b.dias) &&
       b.dias.length > 0 &&
+      b.dias.length <= MAX_DIAS &&
       b.dias.every(
         (d: unknown) =>
           Array.isArray(d) &&
@@ -158,7 +165,12 @@ export function leerBorrador(usuario: number, continua?: Continuacion | null): R
               (e.weight === null || numero(e.weight)),
           ),
       );
-    return valido ? { goal: b.goal, level: b.level, dias: b.dias } : null;
+    if (!valido) return null;
+    // Los borradores de antes de la decisión 164 no traen `origen`: tenían los mismos días.
+    const origen = Array.isArray(b.origen) && b.origen.length === b.dias.length
+      ? b.origen
+      : b.dias.map((_: unknown, i: number) => (continua ? i : null));
+    return { dias: b.dias, origen };
   } catch {
     return null; // sin acceso al almacenamiento o contenido dañado
   }
@@ -184,12 +196,11 @@ export async function pedirUsuario(): Promise<number> {
   return ((await res.json()) as SessionUser).id;
 }
 
-// Una rutina propia que ya se mandó a revisar, de vuelta a editable.
+// Una rutina propia que quedó a revisar antes de la decisión 164 (hoy se guarda directo), de vuelta a editable.
 export function desdePropuesta(propuesta: Proposal, catalogo: EjercicioCatalogo[]): RutinaArmada {
   const porNombre = new Map(catalogo.map((c) => [c.name, c]));
   return {
-    goal: propuesta.goal,
-    level: propuesta.level,
+    origen: propuesta.routine.days.map((_, i) => (propuesta.routine_id ? i : null)),
     dias: propuesta.routine.days.map((d) =>
       d.exercises.flatMap((e) => {
         const ejercicio = porNombre.get(e.name);

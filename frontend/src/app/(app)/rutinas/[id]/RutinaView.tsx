@@ -54,8 +54,8 @@ export default function RutinaView({ params }: { params: Promise<{ id: string }>
           {/* Los datos de la rutina como etiquetas, para que no se confunda con la lista de rutinas. */}
           <div className="mt-3 flex flex-wrap gap-1.5">
             {[
-              !nombreDiceElObjetivo(rutina.name, rutina.goal) && goalText[rutina.goal],
-              rutina.level.charAt(0).toUpperCase() + rutina.level.slice(1),
+              !nombreDiceElObjetivo(rutina.name, rutina.goal) && goalText[rutina.goal ?? ""],
+              rutina.level && rutina.level.charAt(0).toUpperCase() + rutina.level.slice(1),
             ]
               .filter(Boolean)
               .map((t) => (

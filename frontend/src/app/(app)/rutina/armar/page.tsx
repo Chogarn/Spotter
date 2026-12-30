@@ -1,8 +1,7 @@
 "use client";
 
-import { ArrowDown, ArrowUp, Pencil, Plus, Trash2 } from "lucide-react";
+import { Plus } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 
 import { EditarSeries } from "@/components/armar/EditarSeries";
@@ -10,44 +9,37 @@ import { ElegirEjercicio } from "@/components/armar/ElegirEjercicio";
 import { Cargando } from "@/components/Cargando";
 import { Confirmar } from "@/components/Confirmar";
 import { ErrorMessage } from "@/components/ErrorMessage";
-import { Resumen } from "@/components/ExerciseRow";
-import { Flecha } from "@/components/Flecha";
 import { Franja } from "@/components/Franja";
-import { InfoEjercicio } from "@/components/InfoEjercicio";
 import { Button } from "@/components/ui/button";
 import { apiFetch, readError, type Proposal } from "@/lib/api";
 import {
+  agregarDia,
   borrarBorrador,
   type Continuacion,
   desdePropuesta,
   desdeSemana,
   type EjercicioCatalogo,
+  EN_BLANCO,
   guardarBorrador,
   type ItemArmado,
   leerBorrador,
+  MAX_DIAS,
   MAX_EJERCICIOS_POR_DIA,
-  MUSCULO,
   pedirUsuario,
+  quitarDia,
   type RutinaArmada,
   type SemanaSiguiente,
   textoHecho,
 } from "@/lib/armar";
-import { goalText, restText } from "@/lib/format";
-import { cn } from "cn";
 
 function continuacion(semana: SemanaSiguiente | null): Continuacion | null {
   return semana && { rutina: semana.routine_id, semana: semana.week_number };
 }
 
-function resumen(ejercicio: EjercicioCatalogo, item: ItemArmado): string {
-  const unidad = { strength: "", isometric: " s", cardio: " min" }[ejercicio.kind];
-  const base = item.sets === 1 && ejercicio.kind === "cardio" ? "" : `${item.sets} × `;
-  const kilos = item.weight === null ? "" : ` · ${item.weight.toLocaleString("es-AR")} kg`;
-  return `${base}${item.amount}${unidad}${kilos}`;
-}
+const UNIDAD = { strength: "", isometric: " s", cardio: " min" };
 
-async function pedirCatalogo(nivel: string): Promise<EjercicioCatalogo[]> {
-  const res = await apiFetch(`/exercises/catalog?level=${encodeURIComponent(nivel)}`);
+async function pedirCatalogo(): Promise<EjercicioCatalogo[]> {
+  const res = await apiFetch(`/exercises/catalog`);
   if (!res.ok) throw new Error(await readError(res));
   return res.json();
 }
@@ -59,7 +51,8 @@ async function pedirSemana(rutina: number): Promise<SemanaSiguiente> {
   return res.json();
 }
 
-// La propuesta propia sin aceptar: la de esa rutina, o la de una rutina nueva si no se continúa ninguna.
+// Una rutina propia que quedó a revisar antes de la decisión 164 (hoy se guarda directo): la de esa
+// rutina, o la de una nueva si no se continúa ninguna.
 async function propuestaPropiaPendiente(rutina: number | null): Promise<Proposal | null> {
   const res = await apiFetch(`/proposals/pending`);
   if (!res.ok) return null;
@@ -67,10 +60,10 @@ async function propuestaPropiaPendiente(rutina: number | null): Promise<Proposal
   return propuesta.manual && (propuesta.routine_id ?? null) === rutina ? propuesta : null;
 }
 
-// "Armarla yo" (decisión 160): la persona elige los ejercicios de cada día. Retoma el borrador de
-// este aparato o, si ya la mandó a revisar, la propuesta pendiente. Nada toca el plan hasta aceptarla.
+// La rutina manual (decisión 164): una planilla en blanco donde la persona suma días (hasta 7) y
+// ejercicios, sin objetivo, nivel ni avisos. Retoma el borrador de este aparato. "Guardar" la deja
+// lista para entrenar. Con `?continuar=ID` arranca de la semana anterior copiada (decisión 162).
 export default function ArmarPage() {
-  const router = useRouter();
   const [usuario, setUsuario] = useState<number | null>(null);
   const [rutina, setRutina] = useState<RutinaArmada | null>(null);
   const [catalogo, setCatalogo] = useState<EjercicioCatalogo[]>([]);
@@ -78,12 +71,12 @@ export default function ArmarPage() {
   const [anterior, setAnterior] = useState<SemanaSiguiente | null>(null);
   const [cargando, setCargando] = useState(true);
   const [error, setError] = useState("");
-  const [diaActual, setDiaActual] = useState(0);
-  const [eligiendo, setEligiendo] = useState(false);
+  const [eligiendo, setEligiendo] = useState<number | null>(null); // el día al que se le suma un ejercicio
   // El ejercicio cuyas series se están cargando; `posicion` vacía si todavía no está en el día.
-  const [editando, setEditando] = useState<{ ejercicio: EjercicioCatalogo; posicion: number | null } | null>(null);
+  const [editando, setEditando] = useState<{ ejercicio: EjercicioCatalogo; dia: number; posicion: number | null } | null>(null);
+  const [quitando, setQuitando] = useState<number | null>(null); // el día que se está por quitar
   const [descartando, setDescartando] = useState(false);
-  const [enviando, setEnviando] = useState(false);
+  const [guardando, setGuardando] = useState(false);
 
   // Se vuelve a leer cada vez que se muestra la pantalla: Next la conserva oculta al navegar.
   useEffect(() => {
@@ -91,21 +84,19 @@ export default function ArmarPage() {
     async function cargar() {
       const id = await pedirUsuario();
       const rutinaId = Number(new URLSearchParams(window.location.search).get("continuar")) || null;
-      const semana = rutinaId === null ? null : await pedirSemana(rutinaId);
+      const [semana, ejercicios] = await Promise.all([rutinaId === null ? null : pedirSemana(rutinaId), pedirCatalogo()]);
       let armada = leerBorrador(id, continuacion(semana));
-      const pendiente = armada ? null : await propuestaPropiaPendiente(rutinaId);
-      if (!armada && !pendiente && semana) armada = desdeSemana(semana);
-      const nivel = armada?.level ?? pendiente?.level;
-      const ejercicios = nivel ? await pedirCatalogo(nivel) : [];
-      if (pendiente) armada = desdePropuesta(pendiente, ejercicios);
+      if (!armada) {
+        const pendiente = await propuestaPropiaPendiente(rutinaId);
+        armada = pendiente ? desdePropuesta(pendiente, ejercicios) : semana ? desdeSemana(semana) : EN_BLANCO;
+      }
       if (!vigente) return;
       // Un ejercicio que ya no está en el catálogo no se puede guardar: se saca del borrador.
       const ids = new Set(ejercicios.map((e) => e.id));
       setUsuario(id);
       setAnterior(semana);
       setCatalogo(ejercicios);
-      setRutina(armada && { ...armada, dias: armada.dias.map((d) => d.filter((e) => ids.has(e.id))) });
-      setDiaActual((d) => Math.min(d, (armada?.dias.length ?? 1) - 1));
+      setRutina({ ...armada, dias: armada.dias.map((d) => d.filter((e) => ids.has(e.id))) });
       setError("");
     }
     cargar()
@@ -121,7 +112,7 @@ export default function ArmarPage() {
   if (!rutina || usuario === null) {
     return (
       <main className="mx-auto w-full max-w-xl px-4 pt-6">
-        {error ? <ErrorMessage>{error}</ErrorMessage> : <p>No tenés una rutina a medio armar.</p>}
+        <ErrorMessage>{error}</ErrorMessage>
         <Button variant="outline" nativeButton={false} render={<Link href="/" />}>
           Ir a Inicio
         </Button>
@@ -129,51 +120,43 @@ export default function ArmarPage() {
     );
   }
 
-  const { dias } = rutina;
+  const { dias, origen } = rutina;
   const continua = continuacion(anterior);
-  const hechoAntes = new Map(anterior?.days[diaActual]?.map((e) => [e.catalog_id, e.done]));
-  const dia = dias[diaActual];
   const porId = new Map(catalogo.map((c) => [c.id, c]));
-  const musculos = [...new Set(dia.map((e) => MUSCULO[porId.get(e.id)?.primary_muscle ?? ""]).filter(Boolean))];
-  const series = dia.reduce((total, e) => total + e.sets, 0);
-  const ocupado = enviando;
+  const total = dias.reduce((suma, d) => suma + d.length, 0);
 
-  function cambiarDia(nuevo: ItemArmado[]) {
-    if (!rutina || usuario === null) return;
-    const armada = { ...rutina, dias: dias.map((d, i) => (i === diaActual ? nuevo : d)) };
+  function cambiar(armada: RutinaArmada) {
+    if (usuario === null) return;
     setRutina(armada);
     guardarBorrador(usuario, armada, continua);
     setError("");
   }
 
-  function mover(desde: number, hacia: number) {
-    const nuevo = [...dia];
+  function cambiarDia(dia: number, nuevo: ItemArmado[]) {
+    cambiar({ origen, dias: dias.map((d, i) => (i === dia ? nuevo : d)) });
+  }
+
+  function mover(dia: number, desde: number, hacia: number) {
+    const nuevo = [...dias[dia]];
     [nuevo[desde], nuevo[hacia]] = [nuevo[hacia], nuevo[desde]];
-    cambiarDia(nuevo);
+    cambiarDia(dia, nuevo);
+    setEditando(null);
   }
 
-  function irADia(i: number) {
-    setDiaActual(i);
-    setError("");
-  }
-
-  async function revisar() {
-    if (!rutina || usuario === null) return;
+  async function guardar() {
+    if (usuario === null) return;
     const vacio = dias.findIndex((d) => d.length === 0);
     if (vacio >= 0) {
-      setDiaActual(vacio);
-      setError(`Al Día ${vacio + 1} le falta al menos un ejercicio.`);
+      setError(`El Día ${vacio + 1} no tiene ejercicios: agregale uno o quitalo.`);
       return;
     }
     setError("");
-    setEnviando(true);
+    setGuardando(true);
     try {
       const res = await apiFetch(`/proposals/manual`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          goal: rutina.goal,
-          level: rutina.level,
           ...(continua ? { routine_id: continua.rutina } : {}),
           days: dias.map((d) => ({
             exercises: d.map((e) => ({
@@ -187,20 +170,17 @@ export default function ArmarPage() {
         }),
       });
       if (res.ok) {
-        const propuesta: Proposal = await res.json();
-        // Desde acá la guarda el servidor: "Seguir editando" la trae de la propuesta.
         borrarBorrador(usuario, continua);
         // Navegación completa, como al generar con la IA (en producción el router a veces no la abría).
         // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
-        window.location.assign(`/rutina/propuesta/${propuesta.id}`);
+        window.location.assign("/entrenar");
         return; // el botón queda bloqueado hasta que cambia la página
-      } else {
-        setError(await readError(res));
       }
+      setError(await readError(res));
     } catch {
       setError("No se pudo conectar con el servidor");
     }
-    setEnviando(false);
+    setGuardando(false);
   }
 
   async function descartar() {
@@ -213,7 +193,8 @@ export default function ArmarPage() {
         if (!res.ok) throw new Error(await readError(res));
       }
       borrarBorrador(usuario, continua);
-      router.push("/");
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver `guardar`
+      window.location.assign("/");
     } catch (e) {
       setError(e instanceof Error ? e.message : "No se pudo conectar con el servidor");
     }
@@ -224,144 +205,162 @@ export default function ArmarPage() {
       <Franja
         aros="amarillo"
         volver={{ href: "/" }}
-        titulo={anterior ? `Armá la semana ${anterior.week_number}` : "Armá tu rutina"}
-        subtitulo={`${goalText[rutina.goal] ?? rutina.goal} · ${rutina.level} · ${dias.length} días`}
+        titulo={anterior ? `Armá la semana ${anterior.week_number}` : "Rutina manual"}
+        subtitulo={`${dias.length} ${dias.length === 1 ? "día" : "días"} · ${total} ${total === 1 ? "ejercicio" : "ejercicios"}`}
         compacta
       />
-      <div className="mx-auto w-full max-w-xl px-4 pt-5 pb-10">
-        <div className="flex items-center gap-1">
-          <Flecha direccion="anterior" que="Día" visible={diaActual > 0} onClick={() => irADia(diaActual - 1)} />
-          {dias.map((d, i) => (
-            <button
-              key={i}
-              type="button"
-              onClick={() => irADia(i)}
-              aria-label={`Día ${i + 1}${d.length ? "" : ", sin ejercicios"}`}
-              aria-current={i === diaActual ? "step" : undefined}
-              className="group flex-1 py-3 outline-none"
-            >
-              <span
-                className={cn(
-                  "block h-2 rounded-full group-focus-visible:ring-3 group-focus-visible:ring-ring/50",
-                  i === diaActual ? "bg-disco-tinta" : d.length ? "bg-disco-verde" : "bg-border",
-                )}
-              />
-            </button>
-          ))}
-          <Flecha
-            direccion="siguiente"
-            que="Día"
-            visible={diaActual < dias.length - 1}
-            onClick={() => irADia(diaActual + 1)}
-          />
-        </div>
-
-        <h2 className="mt-2 mb-0 text-4xl">Día {diaActual + 1}</h2>
-        <p className="mt-0 mb-4 text-muted-foreground" aria-live="polite">
-          {dia.length ? `${musculos.join(", ")} · ${series} series` : "Todavía no tiene ejercicios"}
-        </p>
-
-        <ol className="m-0 grid list-none gap-2.5 p-0">
-          {dia.map((item, i) => {
-            const ejercicio = porId.get(item.id);
-            if (!ejercicio) return null;
+      <div className="mx-auto w-full max-w-xl px-4 pt-5 pb-32">
+        <ol className="m-0 grid list-none gap-3 p-0">
+          {dias.map((dia, n) => {
+            const deAntes = origen[n] === null ? undefined : anterior?.days[origen[n]];
+            const hechoAntes = new Map(deAntes?.map((e) => [e.catalog_id, e.done]));
             return (
-              <li key={item.id} className="rounded-2xl bg-card px-4 pt-3 pb-1.5">
-                <div className="flex items-start gap-2">
-                  <div className="min-w-0 flex-1">
-                    <span className="block font-heading text-[1.35rem] leading-tight font-bold">{ejercicio.name}</span>
-                    <Resumen
-                      texto={resumen(ejercicio, item)}
-                      className="font-heading text-lg leading-tight font-semibold"
-                    />
-                    {ejercicio.kind !== "cardio" && (
-                      <span className="block text-sm text-muted-foreground">descanso {restText(item.rest)}</span>
-                    )}
-                    {hechoAntes.has(item.id) && (
-                      <span className="block text-sm text-muted-foreground">
-                        Semana pasada: {textoHecho(hechoAntes.get(item.id) ?? [])}
-                      </span>
+              <li key={n}>
+                <section aria-label={`Día ${n + 1}`} className="rounded-2xl bg-card px-4 pt-3 pb-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <h2 className="my-0 text-3xl">Día {n + 1}</h2>
+                    {dias.length > 1 && (
+                      <button
+                        type="button"
+                        aria-label={`Quitar Día ${n + 1}`}
+                        onClick={() => (dia.length ? setQuitando(n) : cambiar(quitarDia(rutina, n)))}
+                        className="-mr-2 min-h-11 rounded-full px-3 text-sm text-muted-foreground outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+                      >
+                        Quitar día
+                      </button>
                     )}
                   </div>
-                  <InfoEjercicio nombre={ejercicio.name} comoHacerlo={ejercicio.how_to} porQue={null} />
-                </div>
-                <div className="-mx-2 mt-1 flex">
-                  <Accion Icono={ArrowUp} texto={`Subir ${ejercicio.name}`} disabled={i === 0} onClick={() => mover(i, i - 1)} />
-                  <Accion
-                    Icono={ArrowDown}
-                    texto={`Bajar ${ejercicio.name}`}
-                    disabled={i === dia.length - 1}
-                    onClick={() => mover(i, i + 1)}
-                  />
-                  <span className="flex-1" />
-                  <Accion
-                    Icono={Pencil}
-                    texto={`Editar ${ejercicio.name}`}
-                    onClick={() => setEditando({ ejercicio, posicion: i })}
-                  />
-                  <Accion
-                    Icono={Trash2}
-                    texto={`Quitar ${ejercicio.name}`}
-                    onClick={() => cambiarDia(dia.filter((_, j) => j !== i))}
-                  />
-                </div>
+                  {dia.length === 0 ? (
+                    <p className="mt-1 mb-0 text-muted-foreground">Todavía no tiene ejercicios</p>
+                  ) : (
+                    <>
+                      <div className={`${COLUMNAS} mt-1 pb-1 text-xs text-muted-foreground`} aria-hidden="true">
+                        <span>Ejercicio</span>
+                        <span className="text-right">Series</span>
+                        <span className="text-right">Reps</span>
+                        <span className="text-right">Kg</span>
+                      </div>
+                      <ol className="m-0 list-none p-0">
+                        {dia.map((item, i) => {
+                          const ejercicio = porId.get(item.id);
+                          if (!ejercicio) return null;
+                          return (
+                            <li key={item.id} className="border-t border-border">
+                              <button
+                                type="button"
+                                aria-label={`Editar ${ejercicio.name}`}
+                                onClick={() => setEditando({ ejercicio, dia: n, posicion: i })}
+                                className={`${COLUMNAS} min-h-12 w-full rounded-lg py-2 text-left outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50`}
+                              >
+                                <span className="min-w-0 leading-tight">
+                                  {ejercicio.name}
+                                  {hechoAntes.has(item.id) && (
+                                    <span className="mt-0.5 block text-sm text-muted-foreground">
+                                      Semana pasada: {textoHecho(hechoAntes.get(item.id) ?? [])}
+                                    </span>
+                                  )}
+                                </span>
+                                <span className={NUMERO}>{item.sets}</span>
+                                <span className={NUMERO}>
+                                  {item.amount}
+                                  <span className="text-xs font-medium">{UNIDAD[ejercicio.kind]}</span>
+                                </span>
+                                <span className={NUMERO}>{item.weight === null ? "—" : item.weight.toLocaleString("es-AR")}</span>
+                              </button>
+                            </li>
+                          );
+                        })}
+                      </ol>
+                    </>
+                  )}
+                  {dia.length < MAX_EJERCICIOS_POR_DIA ? (
+                    <Button
+                      variant="outline"
+                      size="xl"
+                      type="button"
+                      className="mt-3 w-full"
+                      aria-label={`Agregar ejercicio al Día ${n + 1}`}
+                      onClick={() => setEligiendo(n)}
+                    >
+                      <Plus aria-hidden="true" />
+                      Agregar ejercicio
+                    </Button>
+                  ) : (
+                    <p className="mt-3 mb-0 text-center text-sm text-muted-foreground">
+                      Llegaste al máximo de {MAX_EJERCICIOS_POR_DIA} ejercicios por día.
+                    </p>
+                  )}
+                </section>
               </li>
             );
           })}
         </ol>
 
-        {dia.length < MAX_EJERCICIOS_POR_DIA ? (
-          <Button variant="outline" size="xl" type="button" className="mt-3 w-full" onClick={() => setEligiendo(true)}>
-            <Plus aria-hidden="true" />
-            Agregar ejercicio
-          </Button>
+        {dias.length < MAX_DIAS ? (
+          <button
+            type="button"
+            onClick={() => cambiar(agregarDia(rutina))}
+            className="mt-3 flex min-h-14 w-full items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-input font-medium outline-none hover:bg-card focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            <Plus className="size-5" aria-hidden="true" />
+            Agregar día
+          </button>
         ) : (
-          <p className="text-center text-sm text-muted-foreground">
-            Llegaste al máximo de {MAX_EJERCICIOS_POR_DIA} ejercicios por día.
-          </p>
+          <p className="text-center text-sm text-muted-foreground">Llegaste al máximo de {MAX_DIAS} días.</p>
         )}
-        <button
-          type="button"
-          onClick={() => setDescartando(true)}
-          className="mx-auto mt-4 block rounded-full px-4 py-2 text-sm font-medium text-destructive outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
-        >
-          {anterior ? "Descartar semana" : "Descartar rutina"}
-        </button>
-        {error && <ErrorMessage>{error}</ErrorMessage>}
+        {total > 0 && (
+          <button
+            type="button"
+            onClick={() => setDescartando(true)}
+            className="mx-auto mt-4 block rounded-full px-4 py-2 text-sm font-medium text-destructive outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50"
+          >
+            {anterior ? "Descartar semana" : "Descartar rutina"}
+          </button>
+        )}
       </div>
 
       {/* Fijo abajo, apoyado sobre la barra de navegación, como Aceptar y Descartar en la propuesta. */}
       <div className="fixed inset-x-0 bottom-[calc(var(--alto-barra)+1px+env(safe-area-inset-bottom))] z-30 border-t border-border bg-card">
         <div className="mx-auto max-w-xl px-4 pt-3 pb-8">
-          <Button size="xl" type="button" className="w-full" onClick={revisar} disabled={ocupado}>
-            {ocupado ? "Guardando…" : anterior ? "Revisar semana" : "Revisar rutina"}
+          {error && <ErrorMessage>{error}</ErrorMessage>}
+          <Button size="xl" type="button" className="w-full" onClick={guardar} disabled={guardando || total === 0}>
+            {guardando ? "Guardando…" : anterior ? "Guardar semana" : "Guardar rutina"}
           </Button>
         </div>
       </div>
 
-      {eligiendo && !editando && (
+      {eligiendo !== null && !editando && (
         <ElegirEjercicio
           catalogo={catalogo}
-          usados={new Set(dia.map((e) => e.id))}
-          onElegir={(ejercicio) => setEditando({ ejercicio, posicion: null })}
-          onCerrar={() => setEligiendo(false)}
+          usados={new Set(dias[eligiendo].map((e) => e.id))}
+          onElegir={(ejercicio) => setEditando({ ejercicio, dia: eligiendo, posicion: null })}
+          onCerrar={() => setEligiendo(null)}
         />
       )}
       {editando && (
-        <EditarSeries
-          ejercicio={editando.ejercicio}
-          objetivo={rutina.goal}
-          item={editando.posicion === null ? null : dia[editando.posicion]}
-          accion={editando.posicion === null ? `Agregar al Día ${diaActual + 1}` : "Guardar"}
+        <Editor
+          editando={editando}
+          dia={dias[editando.dia]}
           onCerrar={() => setEditando(null)}
-          onGuardar={(item) => {
-            const { posicion } = editando;
-            cambiarDia(posicion === null ? [...dia, item] : dia.map((e, i) => (i === posicion ? item : e)));
+          onMover={(hacia) => editando.posicion !== null && mover(editando.dia, editando.posicion, hacia)}
+          onCambiar={(nuevo) => {
+            cambiarDia(editando.dia, nuevo);
             setEditando(null);
-            setEligiendo(false);
+            setEligiendo(null);
           }}
         />
       )}
+      <Confirmar
+        abierto={quitando !== null}
+        titulo={`¿Quitar el Día ${(quitando ?? 0) + 1}?`}
+        texto="Se van sus ejercicios de esta planilla. Los días que siguen se corren un lugar."
+        accion="Quitar"
+        onConfirmar={() => {
+          if (quitando !== null) cambiar(quitarDia(rutina, quitando));
+          setQuitando(null);
+        }}
+        onCancelar={() => setQuitando(null)}
+      />
       <Confirmar
         abierto={descartando}
         titulo={anterior ? "¿Descartar esta semana?" : "¿Descartar esta rutina?"}
@@ -378,26 +377,44 @@ export default function ArmarPage() {
   );
 }
 
-function Accion({
-  Icono,
-  texto,
-  disabled = false,
-  onClick,
+const COLUMNAS = "grid grid-cols-[minmax(0,1fr)_2.75rem_3.25rem_3rem] items-center gap-x-1";
+const NUMERO = "text-right font-heading text-xl font-bold whitespace-nowrap";
+
+// El editor de un ejercicio, nuevo o ya en el día: lo guarda, lo mueve o lo quita.
+function Editor({
+  editando: { ejercicio, dia: numero, posicion },
+  dia,
+  onCerrar,
+  onMover,
+  onCambiar,
 }: {
-  Icono: typeof Pencil;
-  texto: string;
-  disabled?: boolean;
-  onClick: () => void;
+  editando: { ejercicio: EjercicioCatalogo; dia: number; posicion: number | null };
+  dia: ItemArmado[];
+  onCerrar: () => void;
+  onMover: (hacia: number) => void;
+  onCambiar: (dia: ItemArmado[]) => void;
 }) {
+  if (posicion === null) {
+    return (
+      <EditarSeries
+        ejercicio={ejercicio}
+        item={null}
+        accion={`Agregar al Día ${numero + 1}`}
+        onCerrar={onCerrar}
+        onGuardar={(item) => onCambiar([...dia, item])}
+      />
+    );
+  }
   return (
-    <button
-      type="button"
-      aria-label={texto}
-      disabled={disabled}
-      onClick={onClick}
-      className="flex size-11 items-center justify-center rounded-full outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:opacity-25"
-    >
-      <Icono className="size-5" aria-hidden="true" />
-    </button>
+    <EditarSeries
+      ejercicio={ejercicio}
+      item={dia[posicion]}
+      accion="Guardar"
+      onCerrar={onCerrar}
+      onGuardar={(item) => onCambiar(dia.map((e, i) => (i === posicion ? item : e)))}
+      onSubir={posicion > 0 ? () => onMover(posicion - 1) : undefined}
+      onBajar={posicion < dia.length - 1 ? () => onMover(posicion + 1) : undefined}
+      onQuitar={() => onCambiar(dia.filter((_, i) => i !== posicion))}
+    />
   );
 }

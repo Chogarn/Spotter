@@ -15,20 +15,30 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 
-// "Nueva rutina" (decisión 50): abre directo el asistente para que la IA arme una rutina nueva
+// Navegación completa, como al generar (en producción el router a veces no la abría).
+export function abrirRutinaManual() {
+  // eslint-disable-next-line @next/next/no-location-assign-relative-destination -- a propósito, ver arriba
+  window.location.assign("/rutina/armar");
+}
+
+// "Rutina con IA" (decisión 50): abre directo el asistente para que la IA arme una rutina nueva
 // (objetivo, nivel y días). Con una semana activa no se puede generar: en vez del asistente avisa
 // que primero hay que cerrarla desde Entrenar. `children` dibuja el disparador (un botón, una
-// tarjeta) y recibe la función que abre el asistente o el aviso, así se usa desde Rutinas e Inicio.
+// tarjeta) y recibe la función que abre el asistente o el aviso. Con `manual` abre la planilla de la
+// rutina manual (decisión 164) en lugar del asistente.
 export function NuevaRutina({
   hayActiva,
+  manual = false,
   children,
 }: {
   hayActiva: boolean;
+  manual?: boolean;
   children: (abrir: () => void) => React.ReactNode;
 }) {
   const [avisando, setAvisando] = useState(false);
+  if (!hayActiva && manual) return <>{children(abrirRutinaManual)}</>;
   if (!hayActiva) {
-    return <GenerarRutina etiqueta="Nueva rutina" soloNueva disparador={children} />;
+    return <GenerarRutina etiqueta="Rutina con IA" soloNueva disparador={children} />;
   }
   return (
     <>

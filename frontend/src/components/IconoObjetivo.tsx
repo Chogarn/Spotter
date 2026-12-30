@@ -1,4 +1,4 @@
-import { BicepsFlexed, Dumbbell, Flame, Footprints, type LucideIcon } from "lucide-react";
+import { BicepsFlexed, Dumbbell, Flame, Footprints, type LucideIcon, PencilLine } from "lucide-react";
 
 import { cn } from "cn";
 
@@ -9,6 +9,7 @@ const ICONOS: Record<string, LucideIcon> = {
   fuerza: Dumbbell,
   perder_grasa: Flame,
   mantenerme_activo: Footprints,
+  manual: PencilLine, // la rutina manual no tiene objetivo (decisión 164)
 };
 
 const TAMANOS = {
