@@ -34,7 +34,6 @@ def cliente(monkeypatch):
     monkeypatch.setenv("SMTP_HOST", "smtp.prueba.local")
     monkeypatch.setenv("SMTP_PORT", "587")
     monkeypatch.setenv("SMTP_FROM", "Spotter <spotter@prueba.local>")
-    monkeypatch.setenv("APP_URL", "http://localhost:3001")
     monkeypatch.setenv("EMAIL_DAILY_LIMIT", "100")
     OUTBOX.clear()
     monkeypatch.setattr(mailer, "deliver", lambda to, subject, body: OUTBOX.append((to, subject, body)))
@@ -56,16 +55,18 @@ def cliente(monkeypatch):
     app.dependency_overrides.pop(get_db, None)
 
 
-def token_del_ultimo_correo() -> str:
-    """El código del enlace del último correo que "salió"."""
-    return re.search(r"token=([\w-]+)", OUTBOX[-1][2]).group(1)
+def codigo_del_ultimo_correo() -> str:
+    """El código de 6 números del último correo que "salió"."""
+    return re.search(r"^(\d{6})$", OUTBOX[-1][2], re.MULTILINE).group(1)
 
 
 def registrar(cliente, datos=ANA):
-    """Crea la cuenta como en la vida real: pide el registro y toca el enlace del correo."""
+    """Crea la cuenta como en la vida real: pide el registro y escribe el código del correo."""
     pedido = cliente.post("/auth/register", json=datos)
     assert pedido.status_code == 202, pedido.text
-    respuesta = cliente.post("/auth/verify", json={"token": token_del_ultimo_correo()})
+    respuesta = cliente.post(
+        "/auth/verify", json={"email": datos["email"], "code": codigo_del_ultimo_correo()}
+    )
     assert respuesta.status_code == 200, respuesta.text
     return respuesta
 
@@ -292,9 +293,9 @@ def test_un_token_de_un_usuario_que_ya_no_existe_no_sirve(cliente):
 def test_sin_jwt_secret_no_hay_sesion(cliente, monkeypatch):
     monkeypatch.delenv("JWT_SECRET")
 
-    # El pedido de registro no necesita sesión; la cuenta recién se crea al verificar.
-    assert cliente.post("/auth/register", json=ANA).status_code == 202
-    assert cliente.post("/auth/verify", json={"token": token_del_ultimo_correo()}).status_code == 503
+    # Tampoco se puede pedir el registro: el código del correo se guarda cifrado con ese secreto.
+    assert cliente.post("/auth/register", json=ANA).status_code == 503
+    assert OUTBOX == []
     with cliente.session() as db:
         assert db.scalar(select(User)) is None  # no quedó una cuenta a medias
 

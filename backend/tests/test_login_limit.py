@@ -114,12 +114,12 @@ def test_con_secreto_corto_no_hay_sesion(cliente, monkeypatch):
 def test_pedir_un_registro_borra_los_pedidos_vencidos_de_otros(cliente):
     from app.models import PendingRegistration
 
-    ayer = datetime.now(timezone.utc) - timedelta(days=1)
+    ayer = datetime.now(timezone.utc) - timedelta(hours=25)
     with cliente.session() as db:
         db.add(
             PendingRegistration(
                 email="viejo@example.com", name="Viejo", password_hash="x",
-                token_hash="a" * 64, expires_at=ayer,
+                token_hash="a" * 64, expires_at=ayer, created_at=ayer,
             )
         )
         db.commit()

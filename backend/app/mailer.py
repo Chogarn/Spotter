@@ -43,14 +43,8 @@ def daily_limit() -> int:
 
 
 def is_configured() -> bool:
-    """Hay servidor, remitente, dirección de la app y tope diario (todo obligatorio)."""
-    return bool(
-        _env("SMTP_HOST") and _env("SMTP_PORT") and _env("SMTP_FROM") and _env("APP_URL") and daily_limit() > 0
-    )
-
-
-def app_url() -> str:
-    return _env("APP_URL").rstrip("/")
+    """Hay servidor, remitente y tope diario (todo obligatorio)."""
+    return bool(_env("SMTP_HOST") and _env("SMTP_PORT") and _env("SMTP_FROM") and daily_limit() > 0)
 
 
 def deliver(to: str, subject: str, body: str) -> None:
@@ -101,30 +95,35 @@ def reserve(db: Session, kind: str, to: str) -> str | None:
     return None
 
 
-def verification_text(link: str) -> tuple[str, str]:
+# El código no va en el asunto: se vería en la pantalla bloqueada del teléfono.
+_CODE_NOTE = "Vence en 15 minutos y sirve una sola vez. No se lo pases a nadie."
+
+
+def verification_text(code: str) -> tuple[str, str]:
     return (
         "Confirmá tu correo en Spotter",
-        "Hola. Para terminar de crear tu cuenta de Spotter, confirmá tu correo con este enlace:\n\n"
-        f"{link}\n\n"
-        "El enlace vale 24 horas. Si no fuiste vos, ignorá este correo: no se crea ninguna cuenta.\n",
+        "Hola. Para terminar de crear tu cuenta de Spotter, escribí este código en la app:\n\n"
+        f"{code}\n\n"
+        f"{_CODE_NOTE} Si no fuiste vos, ignorá este correo: no se crea ninguna cuenta.\n",
     )
 
 
-def change_email_text(link: str) -> tuple[str, str]:
+def change_email_text(code: str) -> tuple[str, str]:
     return (
         "Confirmá tu correo nuevo en Spotter",
-        "Hola. Pediste usar este correo en tu cuenta de Spotter. Confirmalo con este enlace:\n\n"
-        f"{link}\n\n"
-        "El enlace vale 24 horas. Al confirmarlo se cierran tus sesiones y entrás con este correo. "
-        "Si no fuiste vos, ignorá este correo: tu cuenta sigue igual.\n",
+        "Hola. Pediste usar este correo en tu cuenta de Spotter. Para confirmarlo, escribí este código "
+        "en la app:\n\n"
+        f"{code}\n\n"
+        f"{_CODE_NOTE} Al confirmarlo se cierran tus sesiones y entrás con este correo. Si no fuiste vos, "
+        "ignorá este correo: tu cuenta sigue igual.\n",
     )
 
 
-def reset_text(link: str) -> tuple[str, str]:
+def reset_text(code: str) -> tuple[str, str]:
     return (
         "Cambiá tu contraseña de Spotter",
-        "Hola. Pediste cambiar tu contraseña de Spotter. Elegí una nueva con este enlace:\n\n"
-        f"{link}\n\n"
-        "El enlace vale 1 hora y sirve una sola vez. Si no fuiste vos, ignorá este correo: tu "
-        "contraseña sigue igual.\n",
+        "Hola. Pediste cambiar tu contraseña de Spotter. Para elegir una nueva, escribí este código en la "
+        "app:\n\n"
+        f"{code}\n\n"
+        f"{_CODE_NOTE} Si no fuiste vos, ignorá este correo: tu contraseña sigue igual.\n",
     )

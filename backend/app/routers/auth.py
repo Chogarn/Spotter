@@ -1,5 +1,3 @@
-import hashlib
-import secrets
 from datetime import datetime, timedelta, timezone
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, Response
@@ -7,21 +5,28 @@ from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app import mailer
-
 from app.db import get_db
 from app.deps import get_current_user
-from app.login_limit import clear_failures, client_ip, record_failure, too_many_failures
+from app.email_codes import CodeRow, check_code, new_code, set_code
+from app.login_limit import (
+    clear_failures,
+    client_ip,
+    record_failure,
+    too_many_codes,
+    too_many_failures,
+)
 from app.models import EmailChange, PasswordReset, PendingRegistration, User
 from app.schemas import (
     ChangeEmailIn,
     ChangePasswordIn,
+    CodeIn,
     DeleteAccountIn,
+    EmailCodeIn,
     EmailIn,
     LoginIn,
     MessageOut,
     RegisterIn,
     ResetPasswordIn,
-    TokenIn,
     UserOut,
 )
 from app.security import (
@@ -40,25 +45,34 @@ router = APIRouter(prefix="/auth", tags=["auth"])
 
 BAD_LOGIN = "Email o contraseña incorrectos"
 TOO_MANY_LOGINS = "Demasiados intentos. Probá de nuevo en unos minutos"
-VERIFY_HOURS = 24
-RESET_MINUTES = 60
-SENT = "Si el correo corresponde, te mandamos un enlace. Mirá también en la carpeta de spam."
-BAD_LINK = "El enlace no es válido o venció"
+TOO_MANY_CODES = "Demasiados códigos equivocados. Probá de nuevo en unos minutos"
+# Cuánto se guarda un registro sin confirmar: el código vence antes, pero se puede pedir otro.
+PENDING_HOURS = 24
+SENT = "Si el correo corresponde, te mandamos un código. Mirá también en la carpeta de spam."
+BAD_CODE = "El código no es correcto o venció. Revisalo o pedí otro."
 
 
-def new_token() -> tuple[str, str]:
-    """(el código para el enlace, su hash para guardar). La base nunca guarda el código."""
-    raw = secrets.token_urlsafe(32)
-    return raw, hash_token(raw)
+def give_code(row: CodeRow, code: str) -> None:
+    try:
+        set_code(row, code)
+    except SessionConfigError:  # el código se guarda cifrado con JWT_SECRET
+        raise HTTPException(status_code=503, detail="La sesión no está configurada") from None
 
 
-def hash_token(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
+def require_code(
+    db: Session, request: Request, row: CodeRow | None, email: str, code: str
+) -> None:
+    """Sigue solo si el código es el de este pedido; si no, 400 (o 429 si esta IP ya falló mucho).
 
-
-def aware(moment: datetime) -> datetime:
-    """SQLite (los tests) devuelve las fechas sin zona; en PostgreSQL ya vienen con ella."""
-    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+    Responde lo mismo si no hay pedido, si venció o si se agotaron los intentos: así no se averigua
+    qué correos tienen uno. Con el código correcto la fila queda bloqueada hasta el `commit`.
+    """
+    ip = client_ip(request)
+    if too_many_codes(db, ip):
+        raise HTTPException(status_code=429, detail=TOO_MANY_CODES)
+    if row is None or not check_code(db, row, code):
+        record_failure(db, email, ip, kind="code")  # también guarda el intento gastado
+        raise HTTPException(status_code=400, detail=BAD_CODE)
 
 
 def require_mail() -> None:
@@ -101,14 +115,14 @@ def register(
 ) -> MessageOut:
     """Pide crear la cuenta (decisión 81): el usuario NO se crea hasta que verifica el correo.
 
-    Guarda un registro pendiente con el hash de la contraseña y manda el enlace de verificación.
+    Guarda un registro pendiente con el hash de la contraseña y manda un código de 6 números (decisión 168).
     Volver a registrarse con el mismo correo reemplaza el pedido anterior.
     """
     require_mail()
     if db.scalar(select(User).where(User.email == data.email)) is not None:
         raise HTTPException(status_code=409, detail="Ese email ya está registrado")
-    raw, hashed = new_token()
-    subject, body = mailer.verification_text(f"{mailer.app_url()}/verificar?token={raw}")
+    code = new_code()
+    subject, body = mailer.verification_text(code)
     why = queue_mail(background, db, "verify", data.email, subject, body)
     if why == "cooldown":
         raise HTTPException(status_code=429, detail="Esperá un minuto antes de pedir otro correo")
@@ -116,34 +130,32 @@ def register(
         raise HTTPException(
             status_code=429, detail="Se llegó al tope de correos de hoy: probá de nuevo mañana"
         )
-    # De paso, los pedidos que nadie confirmó y ya vencieron (así la tabla no crece).
+    # De paso, los pedidos viejos que nadie confirmó (así la tabla no crece).
     db.execute(
         delete(PendingRegistration).where(
             (PendingRegistration.email == data.email)
-            | (PendingRegistration.expires_at < datetime.now(timezone.utc))
+            | (
+                PendingRegistration.created_at
+                < datetime.now(timezone.utc) - timedelta(hours=PENDING_HOURS)
+            )
         )
     )
-    db.add(
-        PendingRegistration(
-            email=data.email,
-            name=data.name,
-            password_hash=hash_password(data.password),
-            token_hash=hashed,
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=VERIFY_HOURS),
-        )
+    pending = PendingRegistration(
+        email=data.email, name=data.name, password_hash=hash_password(data.password)
     )
+    give_code(pending, code)
+    db.add(pending)
     db.commit()
-    return MessageOut(message="Te mandamos un enlace para confirmar tu correo. Mirá también en spam.")
+    return MessageOut(message="Te mandamos un código para confirmar tu correo. Mirá también en spam.")
 
 
 @router.post("/verify", response_model=UserOut)
-def verify(data: TokenIn, response: Response, db: Session = Depends(get_db)) -> User:
+def verify(
+    data: EmailCodeIn, request: Request, response: Response, db: Session = Depends(get_db)
+) -> User:
     """Confirma el correo: recién ahora se crea la cuenta, y la sesión queda iniciada."""
-    pending = db.scalar(
-        select(PendingRegistration).where(PendingRegistration.token_hash == hash_token(data.token))
-    )
-    if pending is None or aware(pending.expires_at) < datetime.now(timezone.utc):
-        raise HTTPException(status_code=400, detail=BAD_LINK)
+    pending = db.scalar(select(PendingRegistration).where(PendingRegistration.email == data.email))
+    require_code(db, request, pending, data.email, data.code)
     if db.scalar(select(User).where(User.email == pending.email)) is not None:
         db.delete(pending)
         db.commit()
@@ -166,15 +178,14 @@ def verify(data: TokenIn, response: Response, db: Session = Depends(get_db)) -> 
 def resend_verification(
     data: EmailIn, background: BackgroundTasks, db: Session = Depends(get_db)
 ) -> MessageOut:
-    """Reenvía el enlace de verificación. Responde siempre lo mismo: no dice si el correo existe."""
+    """Manda otro código de verificación; el anterior deja de valer. Responde siempre lo mismo: no dice si el correo existe."""
     require_mail()
     pending = db.scalar(select(PendingRegistration).where(PendingRegistration.email == data.email))
     if pending is not None:
-        raw, hashed = new_token()
-        subject, body = mailer.verification_text(f"{mailer.app_url()}/verificar?token={raw}")
+        code = new_code()
+        subject, body = mailer.verification_text(code)
         if queue_mail(background, db, "verify", data.email, subject, body) is None:
-            pending.token_hash = hashed
-            pending.expires_at = datetime.now(timezone.utc) + timedelta(hours=VERIFY_HOURS)
+            give_code(pending, code)
         db.commit()
     return MessageOut(message=SENT)
 
@@ -183,7 +194,7 @@ def resend_verification(
 def forgot_password(
     data: EmailIn, background: BackgroundTasks, db: Session = Depends(get_db)
 ) -> MessageOut:
-    """Manda el enlace para elegir una contraseña nueva a un correo verificado (decisión 81).
+    """Manda el código para elegir una contraseña nueva a un correo verificado (decisión 81).
 
     Responde siempre lo mismo, exista o no la cuenta, y los topes también callan: así no se puede
     averiguar qué correos están registrados.
@@ -191,37 +202,38 @@ def forgot_password(
     require_mail()
     user = db.scalar(select(User).where(User.email == data.email))
     if user is not None and user.email_verified_at is not None:
-        raw, hashed = new_token()
-        subject, body = mailer.reset_text(f"{mailer.app_url()}/restablecer?token={raw}")
+        code = new_code()
+        subject, body = mailer.reset_text(code)
         if queue_mail(background, db, "reset", user.email, subject, body) is None:
-            # Un enlace nuevo anula los anteriores sin usar.
+            # Un código nuevo anula los anteriores sin usar.
             db.execute(
                 delete(PasswordReset).where(
                     PasswordReset.user_id == user.id, PasswordReset.used_at.is_(None)
                 )
             )
-            db.add(
-                PasswordReset(
-                    user_id=user.id,
-                    token_hash=hashed,
-                    expires_at=datetime.now(timezone.utc) + timedelta(minutes=RESET_MINUTES),
-                )
-            )
+            reset = PasswordReset(user_id=user.id)
+            give_code(reset, code)
+            db.add(reset)
         db.commit()
     return MessageOut(message=SENT)
 
 
 @router.post("/reset-password", status_code=204)
-def reset_password(data: ResetPasswordIn, db: Session = Depends(get_db)) -> None:
-    """Fija la contraseña nueva con el código del correo. Sirve una sola vez, vence a la hora y
+def reset_password(
+    data: ResetPasswordIn, request: Request, db: Session = Depends(get_db)
+) -> None:
+    """Fija la contraseña nueva con el código del correo. Sirve una sola vez, vence a los 15 minutos y
     cierra todas las sesiones abiertas (`password_changed_at`). No inicia sesión."""
-    reset = db.scalar(select(PasswordReset).where(PasswordReset.token_hash == hash_token(data.token)))
-    now = datetime.now(timezone.utc)
-    if reset is None or reset.used_at is not None or aware(reset.expires_at) < now:
-        raise HTTPException(status_code=400, detail=BAD_LINK)
+    reset = db.scalar(
+        select(PasswordReset)
+        .join(User, User.id == PasswordReset.user_id)
+        .where(User.email == data.email, PasswordReset.used_at.is_(None))
+        .order_by(PasswordReset.id.desc())
+        .limit(1)
+    )
+    require_code(db, request, reset, data.email, data.code)
     user = db.get(User, reset.user_id)
-    if user is None:
-        raise HTTPException(status_code=400, detail=BAD_LINK)
+    now = datetime.now(timezone.utc)
     user.password_hash = hash_password(data.new_password)
     user.password_changed_at = now
     reset.used_at = now
@@ -284,8 +296,8 @@ def change_email(
     user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> MessageOut:
-    """Pide cambiar el correo: manda un enlace al correo NUEVO y la cuenta sigue con el viejo hasta
-    que se toque. Pide la contraseña. Responde 400 y no 401 si está mal: un 401 cerraría la sesión."""
+    """Pide cambiar el correo: manda un código al correo NUEVO y la cuenta sigue con el viejo hasta
+    que se escriba. Pide la contraseña. Responde 400 y no 401 si está mal: un 401 cerraría la sesión."""
     require_mail()
     if not verify_password(data.password, user.password_hash):
         raise HTTPException(status_code=400, detail="La contraseña no es correcta")
@@ -293,8 +305,8 @@ def change_email(
         raise HTTPException(status_code=400, detail="Ese ya es tu correo")
     if db.scalar(select(User).where(User.email == data.new_email)) is not None:
         raise HTTPException(status_code=409, detail="Ese email ya está registrado")
-    raw, hashed = new_token()
-    subject, body = mailer.change_email_text(f"{mailer.app_url()}/confirmar-correo?token={raw}")
+    code = new_code()
+    subject, body = mailer.change_email_text(code)
     why = queue_mail(background, db, "change_email", data.new_email, subject, body)
     if why == "cooldown":
         raise HTTPException(status_code=429, detail="Esperá un minuto antes de pedir otro correo")
@@ -304,36 +316,54 @@ def change_email(
         )
     # Un pedido nuevo anula el anterior sin confirmar.
     db.execute(delete(EmailChange).where(EmailChange.user_id == user.id))
-    db.add(
-        EmailChange(
-            user_id=user.id,
-            new_email=data.new_email,
-            token_hash=hashed,
-            expires_at=datetime.now(timezone.utc) + timedelta(hours=VERIFY_HOURS),
-        )
-    )
+    change = EmailChange(user_id=user.id, new_email=data.new_email)
+    give_code(change, code)
+    db.add(change)
     db.commit()
-    return MessageOut(message="Te mandamos un enlace al correo nuevo. Tu correo cambia cuando lo toques.")
+    return MessageOut(message="Te mandamos un código al correo nuevo. Tu correo cambia cuando lo escribas.")
+
+
+@router.post("/resend-email-change", response_model=MessageOut, status_code=202)
+def resend_email_change(
+    background: BackgroundTasks,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> MessageOut:
+    """Manda otro código al correo nuevo del cambio que ya se pidió; el anterior deja de valer."""
+    require_mail()
+    change = db.scalar(select(EmailChange).where(EmailChange.user_id == user.id))
+    if change is not None:
+        code = new_code()
+        subject, body = mailer.change_email_text(code)
+        if queue_mail(background, db, "change_email", change.new_email, subject, body) is None:
+            give_code(change, code)
+        db.commit()
+    return MessageOut(message=SENT)
 
 
 @router.post("/confirm-email-change", status_code=204)
-def confirm_email_change(data: TokenIn, db: Session = Depends(get_db)) -> None:
-    """Confirma el correo nuevo con el código del enlace. Sirve una sola vez, vence a las 24 horas y
-    cierra todas las sesiones (`password_changed_at`): se entra de nuevo con el correo nuevo."""
-    change = db.scalar(select(EmailChange).where(EmailChange.token_hash == hash_token(data.token)))
+def confirm_email_change(
+    data: CodeIn,
+    request: Request,
+    response: Response,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> None:
+    """Confirma el correo nuevo con el código que le llegó. Sirve una sola vez, vence a los 15 minutos y
+    cierra todas las sesiones, también esta (`password_changed_at`): se entra con el correo nuevo."""
+    change = db.scalar(select(EmailChange).where(EmailChange.user_id == user.id))
+    require_code(db, request, change, user.email, data.code)
     now = datetime.now(timezone.utc)
-    if change is None or aware(change.expires_at) < now:
-        raise HTTPException(status_code=400, detail=BAD_LINK)
     if db.scalar(select(User).where(User.email == change.new_email)) is not None:
         db.delete(change)
         db.commit()
         raise HTTPException(status_code=409, detail="Ese email ya está registrado")
-    user = db.get(User, change.user_id)
     user.email = change.new_email
     user.email_verified_at = now
     user.password_changed_at = now
     db.delete(change)
     db.commit()
+    response.delete_cookie(COOKIE_NAME, path="/")
 
 
 @router.delete("/account", status_code=204)

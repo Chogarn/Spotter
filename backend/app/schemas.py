@@ -55,13 +55,17 @@ class EmailIn(BaseModel):
     _email = field_validator("email")(_clean_email)
 
 
-class TokenIn(BaseModel):
-    """El código que viaja en el enlace del correo."""
+class CodeIn(BaseModel):
+    """El código de 6 números que llega por correo (decisión 168)."""
 
-    token: str = Field(min_length=20, max_length=200)
+    code: str = Field(pattern=r"^[0-9]{6}$")
 
 
-class ResetPasswordIn(TokenIn):
+class EmailCodeIn(EmailIn, CodeIn):
+    """El código y el correo al que se mandó: sin sesión, el correo dice de quién es."""
+
+
+class ResetPasswordIn(EmailCodeIn):
     new_password: str = Field(min_length=8, max_length=128)
 
 

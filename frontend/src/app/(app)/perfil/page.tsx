@@ -5,6 +5,7 @@ import { LogOut, Pencil } from "lucide-react";
 import { useEffect, useState } from "react";
 
 import { errorText, apiFetch, type SessionUser } from "@/lib/api";
+import { borrarPendiente } from "@/lib/codigoPendiente";
 import { Button } from "@/components/ui/button";
 import { ErrorMessage } from "@/components/ErrorMessage";
 import { Franja } from "@/components/Franja";
@@ -57,6 +58,7 @@ export default function PerfilPage() {
 
   async function cerrarSesion() {
     await apiFetch(`/auth/logout`, { method: "POST" }).catch(() => {});
+    borrarPendiente("cambiar-correo"); // es de esta cuenta: que no lo vea la próxima en este aparato
     // Navegación completa a "/": sin cookie, el proxy muestra la Bienvenida (y Next no reutiliza
     // la versión de "/" guardada con sesión).
     window.location.replace("/");

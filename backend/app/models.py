@@ -458,7 +458,8 @@ class PlanProposal(Base):
 class PendingRegistration(Base):
     """Un registro que espera que se verifique el correo (decisión 81).
 
-    El usuario todavía NO existe: se crea al tocar el enlace. Se guarda solo el hash del código.
+    El usuario todavía NO existe: se crea al escribir el código del correo (decisión 168). Se guarda
+    solo el hash del código.
     Volver a registrarse con el mismo correo reemplaza la fila.
     """
 
@@ -469,6 +470,8 @@ class PendingRegistration(Base):
     name: Mapped[str] = mapped_column(String(100))
     password_hash: Mapped[str] = mapped_column(String(255))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Cuántas veces se probó el código (5 como máximo, `email_codes.py`).
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -476,13 +479,16 @@ class PendingRegistration(Base):
 
 
 class PasswordReset(Base):
-    """Un enlace para elegir una contraseña nueva (decisión 81): de un solo uso y con vencimiento."""
+    """Un código para elegir una contraseña nueva (decisiones 81 y 168): de un solo uso y con vencimiento."""
 
     __tablename__ = "password_resets"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"))
-    token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Sin `unique`: los usados quedan guardados y un código de 6 números se puede repetir.
+    token_hash: Mapped[str] = mapped_column(String(64))
+    # Cuántas veces se probó el código (5 como máximo, `email_codes.py`).
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
@@ -492,7 +498,7 @@ class PasswordReset(Base):
 
 class EmailChange(Base):
     """Un cambio de correo que espera que se confirme el correo nuevo. Una fila por usuario: pedir
-    otro cambio reemplaza el anterior. Mientras no se toque el enlace, la cuenta sigue con el viejo."""
+    otro cambio reemplaza el anterior. Mientras no se escriba el código, la cuenta sigue con el viejo."""
 
     __tablename__ = "email_changes"
 
@@ -500,6 +506,8 @@ class EmailChange(Base):
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), unique=True)
     new_email: Mapped[str] = mapped_column(String(255))
     token_hash: Mapped[str] = mapped_column(String(64), unique=True)
+    # Cuántas veces se probó el código (5 como máximo, `email_codes.py`).
+    attempts: Mapped[int] = mapped_column(Integer, default=0, server_default="0")
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
@@ -522,7 +530,7 @@ class EmailLog(Base):
 
 
 class LoginAttempt(Base):
-    """Un intento de login fallido (correo y dirección IP). Los topes de `login_limit.py` salen de
+    """Un intento fallido de login o de un código del correo (correo y dirección IP). Los topes de `login_limit.py` salen de
     contar estas filas de los últimos 15 minutos; un login correcto borra las del correo."""
 
     __tablename__ = "login_attempts"
@@ -534,6 +542,8 @@ class LoginAttempt(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True)
     email: Mapped[str] = mapped_column(String(255))
     ip: Mapped[str] = mapped_column(String(64))
+    # "login" o "code": cada uno tiene sus topes.
+    kind: Mapped[str] = mapped_column(String(16), default="login", server_default="login")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now()
     )

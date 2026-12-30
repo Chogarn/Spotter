@@ -1,4 +1,4 @@
-"""Verificar el correo para crear la cuenta y recuperar la contraseña (decisión 81)."""
+"""Verificar el correo para crear la cuenta y recuperar la contraseña (decisiones 81 y 168)."""
 
 import hashlib
 from datetime import datetime, timedelta, timezone
@@ -7,7 +7,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import select
 
-from app import mailer
+from app import email_codes, login_limit, mailer
 from app.main import app
 from app.models import EmailLog, PasswordReset, PendingRegistration, User
 from app.security import COOKIE_NAME
@@ -18,7 +18,7 @@ from tests.test_auth import (  # noqa: F401  (fixture y ayudantes)
     OUTBOX,
     cliente,
     registrar,
-    token_del_ultimo_correo,
+    codigo_del_ultimo_correo,
 )
 
 NUEVA = "una-clave-nueva-larga"
@@ -35,6 +35,15 @@ def sin_espera_entre_correos(request, monkeypatch):
 def sin_espera(monkeypatch):
     """Para pedir varios correos seguidos a la misma dirección sin esperar el minuto."""
     monkeypatch.setattr(mailer, "COOLDOWN", timedelta(0))
+
+
+def verificar(cliente, codigo, email=ANA["email"]):
+    return cliente.post("/auth/verify", json={"email": email, "code": codigo})
+
+
+def distinto(codigo: str) -> str:
+    """Un código equivocado: el mismo con el último número cambiado."""
+    return codigo[:-1] + str((int(codigo[-1]) + 1) % 10)
 
 
 def pedir(cliente, datos=ANA):
@@ -55,31 +64,34 @@ def test_registrarse_no_crea_el_usuario_ni_inicia_sesion(cliente):
         assert db.scalar(select(PendingRegistration)).email == ANA["email"]
 
 
-def test_manda_un_correo_con_el_enlace_al_correo_indicado(cliente):
+def test_manda_un_correo_con_el_codigo_al_correo_indicado(cliente):
     pedir(cliente)
 
     assert len(OUTBOX) == 1
     para, asunto, cuerpo = OUTBOX[0]
     assert para == ANA["email"]
     assert "Confirmá" in asunto
-    assert "http://localhost:3001/verificar?token=" in cuerpo
+    assert codigo_del_ultimo_correo() in cuerpo
+    assert codigo_del_ultimo_correo() not in asunto  # se vería en la pantalla bloqueada
+    assert "http" not in cuerpo
 
 
 def test_la_base_guarda_el_hash_del_codigo_y_no_el_codigo(cliente):
     pedir(cliente)
-    codigo = token_del_ultimo_correo()
+    codigo = codigo_del_ultimo_correo()
 
     with cliente.session() as db:
         pendiente = db.scalar(select(PendingRegistration))
-    assert pendiente.token_hash == hashlib.sha256(codigo.encode()).hexdigest()
-    assert codigo not in pendiente.token_hash
+    assert len(pendiente.token_hash) == 64
+    # Un hash común de 6 números se revierte probando el millón: va con la clave del servidor.
+    assert pendiente.token_hash != hashlib.sha256(codigo.encode()).hexdigest()
     assert ANA["password"] not in pendiente.password_hash and pendiente.password_hash.startswith("$argon2")
 
 
-def test_tocar_el_enlace_crea_la_cuenta_verificada_e_inicia_la_sesion(cliente):
+def test_escribir_el_codigo_crea_la_cuenta_verificada_e_inicia_la_sesion(cliente):
     pedir(cliente)
 
-    respuesta = cliente.post("/auth/verify", json={"token": token_del_ultimo_correo()})
+    respuesta = verificar(cliente, codigo_del_ultimo_correo())
 
     assert respuesta.status_code == 200
     assert respuesta.json()["email"] == ANA["email"]
@@ -90,34 +102,98 @@ def test_tocar_el_enlace_crea_la_cuenta_verificada_e_inicia_la_sesion(cliente):
         assert db.scalar(select(PendingRegistration)) is None
 
 
-def test_el_enlace_sirve_una_sola_vez(cliente):
+def test_el_codigo_sirve_una_sola_vez(cliente):
     pedir(cliente)
-    codigo = token_del_ultimo_correo()
-    assert cliente.post("/auth/verify", json={"token": codigo}).status_code == 200
+    codigo = codigo_del_ultimo_correo()
+    assert verificar(cliente, codigo).status_code == 200
 
-    assert TestClient(app).post("/auth/verify", json={"token": codigo}).status_code == 400
+    assert verificar(TestClient(app), codigo).status_code == 400
 
 
-def test_un_enlace_vencido_o_inventado_no_sirve(cliente):
+def test_un_codigo_vencido_o_con_otro_formato_no_sirve(cliente):
     pedir(cliente)
     with cliente.session() as db:
         db.scalar(select(PendingRegistration)).expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
         db.commit()
 
-    assert cliente.post("/auth/verify", json={"token": token_del_ultimo_correo()}).status_code == 400
-    assert cliente.post("/auth/verify", json={"token": "x" * 43}).status_code == 400
-    assert cliente.post("/auth/verify", json={"token": "corto"}).status_code == 422
+    assert verificar(cliente, codigo_del_ultimo_correo()).status_code == 400
+    for mal in ("12345", "1234567", "12a456", "١٢٣٤٥٦", ""):
+        assert verificar(cliente, mal).status_code == 422
+
+
+def test_el_codigo_vale_15_minutos(cliente):
+    pedir(cliente)
+    with cliente.session() as db:
+        vence = db.scalar(select(PendingRegistration)).expires_at.replace(tzinfo=timezone.utc)
+    falta = vence - datetime.now(timezone.utc)
+    assert timedelta(minutes=14) < falta <= timedelta(minutes=15)
+
+
+def test_a_los_5_intentos_el_codigo_deja_de_servir_y_otro_nuevo_si(cliente):
+    pedir(cliente)
+    codigo = codigo_del_ultimo_correo()
+    for _ in range(email_codes.MAX_ATTEMPTS):
+        assert verificar(cliente, distinto(codigo)).status_code == 400
+
+    assert verificar(cliente, codigo).status_code == 400  # ni siquiera el correcto
+
+    cliente.post("/auth/resend-verification", json={"email": ANA["email"]})
+    assert verificar(cliente, codigo_del_ultimo_correo()).status_code == 200
+
+
+def test_equivocarse_4_veces_no_impide_acertar(cliente):
+    pedir(cliente)
+    codigo = codigo_del_ultimo_correo()
+    for _ in range(email_codes.MAX_ATTEMPTS - 1):
+        verificar(cliente, distinto(codigo))
+
+    assert verificar(cliente, codigo).status_code == 200
+
+
+def test_una_ip_con_demasiados_codigos_mal_se_bloquea_sin_trabar_el_login(cliente, monkeypatch):
+    registrar(cliente, BETO)
+    pedir(cliente)
+    monkeypatch.setattr(login_limit, "MAX_CODES_PER_IP", 3)
+    monkeypatch.setattr(login_limit, "MAX_PER_IP", 3)
+    for _ in range(3):
+        assert verificar(cliente, "000000", "nadie@example.com").status_code == 400
+
+    assert verificar(cliente, codigo_del_ultimo_correo()).status_code == 429
+    entrar = cliente.post("/auth/login", json={"email": BETO["email"], "password": BETO["password"]})
+    assert entrar.status_code == 200
+
+
+def test_el_codigo_de_una_persona_no_sirve_para_otra(cliente):
+    pedir(cliente, ANA)
+    de_ana = codigo_del_ultimo_correo()
+    pedir(cliente, BETO)
+
+    assert verificar(cliente, distinto(codigo_del_ultimo_correo()), BETO["email"]).status_code == 400
+    assert verificar(cliente, de_ana, "nadie@example.com").status_code == 400
+    assert verificar(cliente, de_ana).json()["email"] == ANA["email"]
+
+
+def test_con_el_codigo_vencido_se_puede_pedir_otro(cliente):
+    pedir(cliente)
+    with cliente.session() as db:
+        db.scalar(select(PendingRegistration)).expires_at = datetime.now(timezone.utc) - timedelta(hours=1)
+        db.commit()
+    pedir(cliente, BETO)  # la limpieza de paso no se lleva el pedido de Ana
+
+    cliente.post("/auth/resend-verification", json={"email": ANA["email"]})
+
+    assert verificar(cliente, codigo_del_ultimo_correo()).status_code == 200
 
 
 def test_volver_a_registrarse_reemplaza_el_pedido_anterior(cliente, monkeypatch):
     sin_espera(monkeypatch)
     pedir(cliente)
-    viejo = token_del_ultimo_correo()
+    viejo = codigo_del_ultimo_correo()
 
     pedir(cliente, {**ANA, "name": "Ana Nueva"})
 
-    assert cliente.post("/auth/verify", json={"token": viejo}).status_code == 400
-    assert cliente.post("/auth/verify", json={"token": token_del_ultimo_correo()}).json()["name"] == "Ana Nueva"
+    assert verificar(cliente, viejo).status_code == 400
+    assert verificar(cliente, codigo_del_ultimo_correo()).json()["name"] == "Ana Nueva"
 
 
 def test_no_se_puede_registrar_un_correo_que_ya_tiene_cuenta(cliente):
@@ -125,16 +201,16 @@ def test_no_se_puede_registrar_un_correo_que_ya_tiene_cuenta(cliente):
     assert pedir(TestClient(app)).status_code == 409
 
 
-def test_reenviar_el_enlace_deja_valido_solo_el_nuevo(cliente, monkeypatch):
+def test_reenviar_el_codigo_deja_valido_solo_el_nuevo(cliente, monkeypatch):
     sin_espera(monkeypatch)
     pedir(cliente)
-    viejo = token_del_ultimo_correo()
+    viejo = codigo_del_ultimo_correo()
 
     respuesta = cliente.post("/auth/resend-verification", json={"email": ANA["email"]})
 
     assert respuesta.status_code == 202 and len(OUTBOX) == 2
-    assert cliente.post("/auth/verify", json={"token": viejo}).status_code == 400
-    assert cliente.post("/auth/verify", json={"token": token_del_ultimo_correo()}).status_code == 200
+    assert verificar(cliente, viejo).status_code == 400
+    assert verificar(cliente, codigo_del_ultimo_correo()).status_code == 200
 
 
 def test_reenviar_responde_igual_para_un_correo_desconocido(cliente):
@@ -192,7 +268,7 @@ def olvide(cliente, email=ANA["email"]):
     return cliente.post("/auth/forgot-password", json={"email": email})
 
 
-def test_olvide_manda_el_enlace_al_correo_verificado(cliente):
+def test_olvide_manda_el_codigo_al_correo_verificado(cliente):
     registrar(cliente)
     OUTBOX.clear()
 
@@ -200,7 +276,7 @@ def test_olvide_manda_el_enlace_al_correo_verificado(cliente):
 
     assert respuesta.status_code == 202
     assert len(OUTBOX) == 1 and OUTBOX[0][0] == ANA["email"]
-    assert "http://localhost:3001/restablecer?token=" in OUTBOX[0][2]
+    assert codigo_del_ultimo_correo()
 
 
 def test_olvide_responde_igual_exista_o_no_la_cuenta(cliente, monkeypatch):
@@ -215,7 +291,7 @@ def test_olvide_responde_igual_exista_o_no_la_cuenta(cliente, monkeypatch):
     assert [c[0] for c in OUTBOX] == [ANA["email"]]  # al desconocido no se le manda nada
 
 
-def test_a_un_correo_sin_verificar_no_se_le_manda_el_enlace(cliente):
+def test_a_un_correo_sin_verificar_no_se_le_manda_el_codigo(cliente):
     registrar(cliente)
     with cliente.session() as db:
         db.scalar(select(User)).email_verified_at = None
@@ -226,16 +302,17 @@ def test_a_un_correo_sin_verificar_no_se_le_manda_el_enlace(cliente):
     assert OUTBOX == []
 
 
-def restablecer(cliente, codigo, nueva=NUEVA):
-    return cliente.post("/auth/reset-password", json={"token": codigo, "new_password": nueva})
+def restablecer(cliente, codigo, nueva=NUEVA, email=ANA["email"]):
+    datos = {"email": email, "code": codigo, "new_password": nueva}
+    return cliente.post("/auth/reset-password", json=datos)
 
 
-def test_el_enlace_permite_elegir_una_contrasena_nueva(cliente):
+def test_el_codigo_permite_elegir_una_contrasena_nueva(cliente):
     registrar(cliente)
     OUTBOX.clear()
     olvide(TestClient(app))
 
-    respuesta = restablecer(TestClient(app), token_del_ultimo_correo())
+    respuesta = restablecer(TestClient(app), codigo_del_ultimo_correo())
 
     assert respuesta.status_code == 204
     otro = TestClient(app)
@@ -254,23 +331,23 @@ def test_restablecer_no_inicia_sesion_y_cierra_las_abiertas(cliente):
     olvide(TestClient(app))
     anonimo = TestClient(app)
 
-    restablecer(anonimo, token_del_ultimo_correo())
+    restablecer(anonimo, codigo_del_ultimo_correo())
 
     assert anonimo.get("/auth/me").status_code == 401  # no quedó con sesión
     assert cliente.get("/auth/me").status_code == 401  # y la sesión vieja se cerró
 
 
-def test_el_enlace_de_recuperacion_sirve_una_sola_vez(cliente):
+def test_el_codigo_de_recuperacion_sirve_una_sola_vez(cliente):
     registrar(cliente)
     OUTBOX.clear()
     olvide(TestClient(app))
-    codigo = token_del_ultimo_correo()
+    codigo = codigo_del_ultimo_correo()
     assert restablecer(TestClient(app), codigo).status_code == 204
 
     assert restablecer(TestClient(app), codigo, "otra-clave-larga-2").status_code == 400
 
 
-def test_el_enlace_de_recuperacion_vence_a_la_hora(cliente):
+def test_el_codigo_de_recuperacion_vence(cliente):
     registrar(cliente)
     OUTBOX.clear()
     olvide(TestClient(app))
@@ -278,38 +355,60 @@ def test_el_enlace_de_recuperacion_vence_a_la_hora(cliente):
         db.scalar(select(PasswordReset)).expires_at = datetime.now(timezone.utc) - timedelta(minutes=1)
         db.commit()
 
-    assert restablecer(TestClient(app), token_del_ultimo_correo()).status_code == 400
+    assert restablecer(TestClient(app), codigo_del_ultimo_correo()).status_code == 400
 
 
-def test_pedir_otro_enlace_anula_el_anterior(cliente, monkeypatch):
+def test_pedir_otro_codigo_anula_el_anterior(cliente, monkeypatch):
     sin_espera(monkeypatch)
     registrar(cliente)
     OUTBOX.clear()
     olvide(TestClient(app))
-    primero = token_del_ultimo_correo()
+    primero = codigo_del_ultimo_correo()
     olvide(TestClient(app))
 
     assert restablecer(TestClient(app), primero).status_code == 400
-    assert restablecer(TestClient(app), token_del_ultimo_correo()).status_code == 204
+    assert restablecer(TestClient(app), codigo_del_ultimo_correo()).status_code == 204
 
 
 def test_la_contrasena_nueva_sigue_las_reglas_y_un_codigo_inventado_no_sirve(cliente):
     registrar(cliente)
     OUTBOX.clear()
     olvide(TestClient(app))
-    codigo = token_del_ultimo_correo()
+    codigo = codigo_del_ultimo_correo()
 
     assert restablecer(TestClient(app), codigo, "corta").status_code == 422
-    assert restablecer(TestClient(app), "y" * 43).status_code == 400
-    assert restablecer(TestClient(app), codigo).status_code == 204  # el intento fallido no lo gastó
+    assert restablecer(TestClient(app), distinto(codigo)).status_code == 400
+    assert restablecer(TestClient(app), codigo).status_code == 204  # un intento fallido no lo gasta
 
 
 def test_la_base_guarda_el_hash_del_codigo_de_recuperacion(cliente):
     registrar(cliente)
     OUTBOX.clear()
     olvide(TestClient(app))
-    codigo = token_del_ultimo_correo()
+    codigo = codigo_del_ultimo_correo()
 
     with cliente.session() as db:
         guardado = db.scalar(select(PasswordReset)).token_hash
-    assert guardado == hashlib.sha256(codigo.encode()).hexdigest() and codigo != guardado
+    assert len(guardado) == 64 and guardado != hashlib.sha256(codigo.encode()).hexdigest()
+
+
+def test_a_los_5_intentos_no_se_puede_restablecer(cliente):
+    registrar(cliente)
+    OUTBOX.clear()
+    olvide(TestClient(app))
+    codigo = codigo_del_ultimo_correo()
+    for _ in range(email_codes.MAX_ATTEMPTS):
+        assert restablecer(TestClient(app), distinto(codigo)).status_code == 400
+
+    assert restablecer(TestClient(app), codigo).status_code == 400
+
+
+def test_restablecer_responde_igual_exista_o_no_la_cuenta(cliente):
+    registrar(cliente)
+    olvide(TestClient(app))
+    codigo = codigo_del_ultimo_correo()
+    existe = restablecer(TestClient(app), distinto(codigo))
+    no_existe = restablecer(TestClient(app), codigo, email="nadie@example.com")
+
+    assert existe.status_code == no_existe.status_code == 400
+    assert existe.json() == no_existe.json()

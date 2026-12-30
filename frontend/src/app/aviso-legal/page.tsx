@@ -137,7 +137,7 @@ export default function AvisoLegalPage() {
           <Tabla
             columnas={["Datos", "Para qué", "Base legal"]}
             filas={[
-              ["Correo y contraseña (cifrada, nunca en claro)", "Tu cuenta, iniciar sesión y los enlaces de verificación, recuperación y cambio de correo", "Necesario para darte el servicio"],
+              ["Correo y contraseña (cifrada, nunca en claro)", "Tu cuenta, iniciar sesión y los códigos de verificación, recuperación y cambio de correo", "Necesario para darte el servicio"],
               ["Nombre, fecha de nacimiento (se muestra la edad) y sexo", "Personalizar la app; la edad y el sexo ajustan la propuesta", "Necesario para darte el servicio"],
               ["Peso, altura, mediciones (peso y grasa corporal opcional) e IMC calculado (no se guarda)", "Tu evolución; la edad, el peso y la altura ajustan la propuesta", <b key="c">Tu consentimiento explícito</b>],
               ["Limitaciones (opcionales) y tu comentario al cerrar la semana (hasta 1.000 caracteres)", "Que la propuesta tenga en cuenta lesiones, dolor o cansancio", <b key="c">Tu consentimiento explícito</b>],
@@ -197,7 +197,7 @@ export default function AvisoLegalPage() {
           <p>
             Tu cuenta, tu perfil, tus entrenamientos y tus mediciones se guardan <b>mientras tengas la cuenta</b>. Las mediciones
             también podés borrarlas una por una. Al tocar &quot;Borrar cuenta&quot; se borran al instante. Los registros que no se
-            verifican se eliminan al vencer el enlace. Los borradores que guarda tu navegador duran lo que dice la sección 12.
+            verifican se eliminan a partir de las 24 horas, cuando otra persona se registra. Los borradores que guarda tu navegador duran lo que dice la sección 12.
           </p>
         </Seccion>
 
@@ -223,6 +223,7 @@ export default function AvisoLegalPage() {
             filas={[
               ["Cookie spotter_session (propia, no accesible desde JavaScript)", "Mantener tu sesión iniciada", "Sin \"Recordarme\": 12 horas como máximo y se borra al cerrar el navegador. Con \"Recordarme\": 30 días en este aparato"],
               ["Almacenamiento local: borrador del perfil", "No perder lo que cargaste si salís a mitad", "Hasta 7 días o hasta terminar"],
+              ["Almacenamiento local: el correo al que te mandamos un código", "Volver a la pantalla del código después de mirar el correo", "Se usa hasta 1 hora, o hasta confirmarlo o cancelar"],
               ["Almacenamiento local: borrador de \"Generar rutina\"", "Volver a lo que elegiste si falla la generación", "Hasta 2 días, o hasta generar o cancelar"],
               ["Almacenamiento local y de sesión: cronómetro y reloj de descanso", "Que el tiempo siga al cambiar de pantalla", "Mientras lo uses o hasta cerrar la pestaña"],
             ]}

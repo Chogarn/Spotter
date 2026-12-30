@@ -4,6 +4,8 @@
   contar esas filas de los últimos 15 minutos, como `mailer` con `email_log`.
 - Tope por correo (5) y por IP (20). El del correo cuenta también los correos que no existen, así el
   bloqueo no delata qué cuentas hay.
+- Los códigos del correo (decisión 168) usan la misma tabla con `kind = "code"` y su propio tope por IP
+  (30): el tope por código, 5 intentos, está en `email_codes.py`.
 - Los números son una elección de diseño, sin fuente.
 """
 
@@ -19,6 +21,7 @@ from app.models import LoginAttempt
 WINDOW = timedelta(minutes=15)
 MAX_PER_EMAIL = 5
 MAX_PER_IP = 20
+MAX_CODES_PER_IP = 30
 
 
 def client_ip(request: Request) -> str:
@@ -40,25 +43,45 @@ def too_many_failures(db: Session, email: str, ip: str) -> bool:
     by_email = db.scalar(
         select(func.count())
         .select_from(LoginAttempt)
-        .where(LoginAttempt.email == email, LoginAttempt.created_at > since)
+        .where(
+            LoginAttempt.kind == "login",
+            LoginAttempt.email == email,
+            LoginAttempt.created_at > since,
+        )
     )
     by_ip = db.scalar(
         select(func.count())
         .select_from(LoginAttempt)
-        .where(LoginAttempt.ip == ip, LoginAttempt.created_at > since)
+        .where(
+            LoginAttempt.kind == "login", LoginAttempt.ip == ip, LoginAttempt.created_at > since
+        )
     )
     return (by_email or 0) >= MAX_PER_EMAIL or (by_ip or 0) >= MAX_PER_IP
 
 
-def record_failure(db: Session, email: str, ip: str) -> None:
+def too_many_codes(db: Session, ip: str) -> bool:
+    """Esta IP ya probó demasiados códigos equivocados, de cualquier cuenta."""
+    failures = db.scalar(
+        select(func.count())
+        .select_from(LoginAttempt)
+        .where(
+            LoginAttempt.kind == "code",
+            LoginAttempt.ip == ip,
+            LoginAttempt.created_at > datetime.now(timezone.utc) - WINDOW,
+        )
+    )
+    return (failures or 0) >= MAX_CODES_PER_IP
+
+
+def record_failure(db: Session, email: str, ip: str, kind: str = "login") -> None:
     """Anota el fallo y, de paso, borra los que ya no cuentan (así la tabla no crece)."""
     db.execute(
         delete(LoginAttempt).where(LoginAttempt.created_at < datetime.now(timezone.utc) - WINDOW)
     )
-    db.add(LoginAttempt(email=email, ip=ip))
+    db.add(LoginAttempt(email=email, ip=ip, kind=kind))
     db.commit()
 
 
 def clear_failures(db: Session, email: str) -> None:
-    db.execute(delete(LoginAttempt).where(LoginAttempt.email == email))
+    db.execute(delete(LoginAttempt).where(LoginAttempt.kind == "login", LoginAttempt.email == email))
     db.commit()
