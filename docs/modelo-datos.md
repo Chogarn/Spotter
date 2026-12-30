@@ -41,6 +41,7 @@ Las migraciones de Alembic crean estas tablas por etapas:
 | `0032` consentimientos | Agrega `profiles.legal_notice_version` (la versión del aviso aceptada), `health_consent_at` y `health_consent_version` (el consentimiento de datos de salud; en blanco si se retiró; decisión 138) | Implementada |
 | `0033` vectores de consulta | Crea `query_embeddings`: el vector de la consulta del RAG por objetivo y nivel (12), para no llamar a una API de embeddings al generar (decisión 139) | Implementada |
 | `0020` cambio de contraseña | Suma `users.password_changed_at` (nula): al cambiar la contraseña se cierran las sesiones de los demás aparatos (decisión 80) | Implementada |
+| `0035` rutina manual sin objetivo | `routines.goal` y `level` pasan a ser opcionales (vacíos en la rutina manual) y `days_per_week` va de 1 a 7 (decisión 164) | Implementada |
 | Cuando haga falta | `body_weight_logs` | Pendiente |
 
 ## Diagrama
@@ -309,8 +310,8 @@ Una rutina agrupa las semanas que el usuario va sumando con un mismo objetivo, n
 | Campo | Detalle |
 |---|---|
 | name | Se arma solo ("Fuerza · desde el 9/10"; si ya existe uno igual, se le suma " 2", " 3") y el usuario lo puede cambiar |
-| goal | **Obligatorio.** `masa`, `fuerza`, `perder_grasa` o `mantenerme_activo` (desde la migración 0028; antes también `condicion_general`) |
-| days_per_week | Días que entrena por semana (2 a 6), elegidos por la persona; se pueden cambiar al continuar (decisión 52) |
+| goal | Obligatorio con la IA y vacío en la rutina manual, igual que `level` (decisión 164). `masa`, `fuerza`, `perder_grasa` o `mantenerme_activo` (desde la migración 0028; antes también `condicion_general`) |
+| days_per_week | Días que entrena por semana (1 a 7; con la IA, 3 a 6), elegidos por la persona; se pueden cambiar al continuar (decisión 52) |
 | split_type | Estructura: `full_body`, `upper_lower` o `ppl` (decisión 91); nula en rutinas anteriores |
 | session_minutes | Dato histórico apagado desde la decisión 90 |
 | level | **Obligatorio.** `principiante`, `intermedio` o `avanzado`. Queda fijo mientras sigue la rutina; para subir de nivel se empieza otra |

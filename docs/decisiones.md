@@ -8,7 +8,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Los números no se renumeran:** el código y otros documentos nombran las decisiones por su número. Las reemplazadas se dejan, marcadas.
 
 **Por tema** (los números son las decisiones)
-- **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160, 162.
+- **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160, 162, 164.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132, 163.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146, 163.
 - **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161.
@@ -1183,6 +1183,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Ojo:** en tu compu, la primera vez hace falta `npm ci` dentro de `frontend/` (en Windows); los 5 tests tardan alrededor de 1 minuto. El trabajo del CI pasó en verde en GitHub el 2026-12-01, al primer push: tarda unos 2 min 30 s, corre en paralelo con los otros dos y los 5 tests, 11 s.
 
 ### 160. La persona también puede armar su propia rutina
+*Actualizada por la decisión 164: ya no pide objetivo, nivel ni días, no muestra avisos y tiene su propia entrada.*
 *Actualizada por la decisión 162: la semana 2 y las siguientes tampoco llevan IA (cambia el punto 1).*
 - **Fecha:** 2026-12-23
 - **Origen:** tuya (retoma la idea original, decisión 2). Las cuatro condiciones de abajo son recomendaciones de la IA que aceptaste.
@@ -1212,6 +1213,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Ojo:** sin cambios en el backend (`previous` ya llegaba). `TablaSeries.tsx` y `antesDeSerie` en `lib/format.ts`; lo prueban `format.test.ts` y `e2e/entrenar.spec.ts` (con la semana anterior simulada).
 
 ### 162. La rutina manual es manual en todas sus semanas
+*La decisión 164 cambia el punto 4: la semana siguiente puede tener otra cantidad de días, y se guarda sin revisión.*
 - **Fecha:** 2026-12-25
 - **Origen:** tuya la regla ("la rutina manual es manual, no es AI"); "copiar y ajustar" elegida entre opciones, con maqueta. Reemplaza el punto 1 de la decisión 160.
 - **Estado:** construida el 2026-12-25.
@@ -1246,6 +1248,21 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Decidió la IA sin preguntarte:** agujetas leves o "cansado pero bien" no cuentan como cansancio; si el comentario cuenta dolor y cansancio, manda el dolor; el dolor frena la subida de todos los ejercicios, no solo del que duele; si un ejercicio cambia de día, toma el peso más prudente de los que tenía; en una máquina asistida (donde más peso es más ayuda) no se sube ni se baja; cómo leyó el comentario queda en el registro de generaciones.
 - **Probado:** con la IA real en desarrollo, 10 de 10 comentarios bien leídos y tres semanas (fácil, cansado, dolor de hombro) con todos los pesos correctos.
 - **Ojo:** si la IA lee mal un comentario, se aplica la columna equivocada. En esa prueba se vieron dos fallas que no son del peso y quedan pendientes: con cansancio o dolor cambió muchos ejercicios aunque se le pide mantenerlos, y con dolor de hombro dejó el press de hombros con el mismo peso.
+
+### 164. La rutina manual es una planilla en blanco, aparte de la IA
+- **Fecha:** 2026-12-30
+- **Origen:** tuya, con maqueta aprobada. Sacar los avisos y la revisión lo propuso la IA y lo aceptaste ("sí, sin avisos").
+- **Estado:** construida el 2026-12-30.
+- **Decisión:** Inicio tiene dos entradas separadas, **"Rutina con IA"** y **"Rutina manual"**. La manual abre directo una planilla con el Día 1 vacío.
+  1. **No pregunta nada:** ni objetivo, ni nivel, ni cuántos días.
+  2. **De 1 a 7 días**, que la persona agrega y quita.
+  3. **Todo el catálogo a la vista**, sin filtrar por nivel. La IA sigue respetando el nivel.
+  4. **Sin avisos y sin pantalla de revisión:** "Guardar rutina" crea la semana y la deja lista en Entrenar.
+  5. **La semana siguiente** sigue siendo la anterior copiada (decisión 162), y ahora también puede tener otra cantidad de días.
+- **Por qué:** armar la rutina propia no tiene que pasar por el proceso de generar una con la IA: es una planilla en blanco que uno va llenando.
+- **Descartaste:** los avisos de las reglas de entrenamiento en la rutina propia. La app ya no dice si falta un músculo.
+- **Decidió la IA sin preguntarte:** cada ejercicio arranca en 3 × 10 sin peso (isométricos 30 s, cardio 20 min; descanso de 2 min en compuestos y 90 s en el resto); el nombre "Rutina manual · desde el 30/12"; un ícono de lápiz donde iría el del objetivo; subir, bajar y quitar un ejercicio están dentro de su pantalla de edición; quitar un día con ejercicios pide confirmación; en Entrenar los botones pasan a "Rutina nueva con IA" y "Rutina manual".
+- **Cómo funciona:** migración 0035 (`routines.goal` y `level` opcionales, `days_per_week` de 1 a 7). `POST /proposals/manual` crea la semana en un solo paso y deja la propuesta ya aceptada, que es lo que marca la rutina como manual. Las rutinas manuales anteriores conservan su objetivo y su nivel.
 
 ## Decisiones abiertas
 

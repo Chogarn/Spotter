@@ -219,6 +219,10 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [ ] **La IA cambia ejercicios que tenía que mantener** cuando el comentario cuenta cansancio o dolor. Conviene resolverlo junto con el anterior.
     - [ ] **Días largos** en las semanas de la IA (81 a 130 min en las pruebas, con una rutina inventada): medir primero en rutinas reales.
     - [ ] **"Semana N completada" con días sin hacer:** la tarjeta de Entrenar e Inicio festeja toda semana cerrada (`entrenar/page.tsx` y `(app)/page.tsx`), aunque la decisión 152 la llama "Cerrada" si faltan días.
+  - **Agregado el 2026-12-30:**
+    - [x] Rutina manual como planilla en blanco, aparte de la IA (decisión 164, migración 0035).
+    - [x] Migración 0035 aplicada en Neon el 2026-12-30, antes de publicar.
+    - [ ] Revisar las 40 fichas de `docs/ejercicios-nuevos-borrador.md` (**Vos**) y después cargarlas e indexarlas.
   - **Cierre (18 y 19/12):** [ ] actualizar `CLAUDE.md` y este backlog y cerrar #41.
   - **Orden:** las revisiones van primero porque dependen de terceros; los tests antes de partir archivos para no romper sin enterarnos; cada idea va en la semana en que se toca su archivo, y la ayuda del modo entrenar después de partirlo.
   - **Para decidir después del 19/12 (ideas de Myosin que necesitan diseño del usuario):** récords personales (peso real máximo, no un 1RM estimado; se relaciona con "Logros y récords personales" de Ideas futuras), "Similares" en el panel ⓘ (con la lógica de `ai/swap.py`, solo informativo) y las series por músculo como barras con la franja de R3 en Progreso (cambia lo elegido en la decisión 92).

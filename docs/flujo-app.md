@@ -8,7 +8,7 @@ Este documento describe cómo se usa la aplicación de principio a fin. Es la ba
 
 1. La persona se **registra** con su nombre, correo y contraseña; la app le manda un enlace por correo y, **al tocarlo, se crea la cuenta** y entra directo al asistente del perfil (decisión 81). Si olvida la contraseña, "¿Olvidaste tu contraseña?" le manda otro enlace a su correo verificado para elegir una nueva.
 2. Completa su **perfil** en un asistente de una pregunta por pantalla (nombre, fecha de nacimiento, peso, altura, sexo, limitaciones y aviso legal).
-3. Toca **"Generar rutina"**: en el asistente, al empezar una rutina nueva elige objetivo, nivel, días y estructura (split); al continuar puede ajustar días y split compatibles. La IA arma esa semana. La primera semana también la puede armar la persona (ver "Armarla yo", decisión 160).
+3. Toca **"Generar rutina"**: en el asistente, al empezar una rutina nueva elige objetivo, nivel, días y estructura (split); al continuar puede ajustar días y split compatibles. La IA arma esa semana. La persona también puede armar la suya sin IA (ver "Rutina manual", decisión 164).
 4. Revisa la propuesta (un día por vez) y la **acepta o la descarta**. Al aceptar, la semana queda activa.
 5. La semana se organiza en días: **Día 1, Día 2, Día 3**... La persona entrena a su ritmo: desde Inicio o Entrenar toca **"Empezar día N"** y avanza un ejercicio a la vez.
 6. En cada día marca lo que hizo (o corrige lo realizado) y cierra con **"Día completado"**, que la lleva a Inicio.
@@ -81,14 +81,15 @@ El perfil muestra una **franja oscura** con el nombre y el correo, y tarjetas co
 
 **Aviso legal (decisión 138):** la página pública `/aviso-legal` se abre desde el pie de Bienvenida, Login y Registro y desde Perfil › Cuenta. Para usar Spotter hay que tener 18 años o más. El último paso del perfil pide aceptar el aviso y, aparte, el consentimiento de datos de salud; las cuentas que no aceptaron la versión vigente ven una pantalla para aceptar antes de seguir (o borrar la cuenta). En Perfil › Cuenta, "Legal y privacidad" muestra el aviso aceptado y permite retirar o volver a dar el consentimiento; sin consentimiento, "Generar rutina" no anda. "Recordarme" del login viene sin tildar. El Perfil tiene dos pestañas (decisión 75): **Perfil** (nombre, cuerpo, limitaciones) y **Cuenta** (correo, **Cambiar contraseña**, **Cambiar correo**, **Borrar cuenta** y **Cerrar sesión**). **Cambiar contraseña** ya funciona (decisión 80; si se olvidó, la recuperación por correo está en el login, decisión 81): se abre en la misma tarjeta, pide la actual y la nueva dos veces, y al guardar cierra las sesiones de los otros aparatos. **Cambiar correo** funciona (decisión 97): pide el correo nuevo y la contraseña, manda un enlace al correo nuevo y, al tocarlo, cambia el correo y cierra todas las sesiones; se entra de nuevo con el correo nuevo. **Borrar cuenta** funciona (decisión 96): abre un recuadro que pide la contraseña y borra al instante la cuenta y todo lo suyo, sin vuelta atrás.
 
-## Armarla yo (decisión 160)
-Al empezar una rutina nueva, el primer paso del asistente es **"¿Quién arma tu rutina?"**: "Que la arme la IA" o "Armarla yo" (y "Seguir con la que dejaste", si hay un borrador en ese aparato). Con "Armarla yo" se eligen objetivo, nivel y días, sin estructura, y se abre `/rutina/armar`:
-- **Un día por vez**, con flechas y barras (verde el que ya tiene ejercicios). Cada ejercicio se puede subir, bajar, editar o quitar, y tiene su ⓘ con "Cómo hacerlo".
-- **Agregar ejercicio:** buscador y filtro por músculo sobre el catálogo del nivel de la persona o menor. Después se cargan series, repeticiones (o minutos o segundos), peso opcional y descanso.
-- **Revisar rutina:** pide al menos un ejercicio por día y abre la vista previa, con **Seguir editando** y **Aceptar**. Las reglas de entrenamiento salen en la pestaña **Avisos** (solo en la rutina propia), una línea por tema con los días o músculos juntos, y no bloquean.
-- **Descartar rutina** borra lo armado, con confirmación.
+## Rutina manual (decisión 164)
+Se abre con **"Rutina manual"** desde Inicio (o Entrenar, sin semana en curso), aparte de "Rutina con IA". Es una planilla (`/rutina/armar`) que empieza con el Día 1 vacío y no pregunta objetivo, nivel ni días:
+- **Agregar día** suma días hasta 7; **Quitar día** los saca (pide confirmación si tiene ejercicios).
+- **Agregar ejercicio:** buscador y filtro por músculo sobre todo el catálogo. Después se cargan series, repeticiones (o minutos o segundos), peso opcional y descanso.
+- **Tocar un ejercicio** de la planilla abre sus números, y ahí también se sube, se baja o se quita.
+- **Guardar rutina** pide al menos un ejercicio por día, crea la semana y lleva a Entrenar. No hay avisos ni revisión.
+- Lo que queda a medias se guarda 7 días en ese aparato. **Descartar rutina** lo borra, con confirmación.
 
-No llama a la IA, en ninguna de sus semanas (decisión 162). Al cerrar una, Inicio y Entrenar ofrecen **"Armar la semana siguiente"**: la misma pantalla ("Armá la semana 2", `/rutina/armar?continuar=ID`) con la semana anterior copiada, el peso que levantó de verdad y, en cada ejercicio, "Semana pasada: …". Se ajusta, se revisa (pestañas Semana, Cambios y Avisos) y se acepta en la misma rutina, con la misma cantidad de días.
+No llama a la IA en ninguna de sus semanas (decisión 162). Al cerrar una, **"Armar la semana siguiente"** abre la misma planilla (`/rutina/armar?continuar=ID`) con la semana anterior copiada, el peso que levantó de verdad y, en cada ejercicio, "Semana pasada: …".
 
 ## Generar rutina
 

@@ -46,7 +46,7 @@ El proyecto se construye por etapas. Hoy funciona de punta a punta:
 - **Cuenta:** registro con correo verificado, inicio de sesión con la casilla "Recordarme" (sesión de 30 días o de 12 horas), recuperar la contraseña, cambiar la contraseña y el correo, y borrar la cuenta. La sesión es un JWT en una cookie `httpOnly` y las contraseñas llevan hash argon2.
 - **Perfil** en dos pestañas (Perfil y Cuenta): cada dato se edita por separado.
 - **Generar rutina** con vista previa, avisos de las reglas, aceptar o descartar, y cambiar un ejercicio sin IA. Una sola generación a la vez, con topes de uso de la IA que se aplican antes de cada llamada. Si algo falla, una pantalla explica el motivo (la IA no respondió, se llegó al tope por minuto o del día, o la rutina no cumplió las reglas) y cuándo se puede probar de nuevo.
-- **Armarla yo:** en lugar de la IA, la persona elige los ejercicios del catálogo para su primera semana. Las reglas avisan pero no bloquean. Las semanas siguientes también son suyas: parten de la anterior copiada, con el peso que levantó de verdad, y las ajusta sin IA.
+- **Rutina manual:** una planilla en blanco donde la persona agrega días (hasta 7) y elige los ejercicios del catálogo, sin IA. Las semanas siguientes también son suyas: parten de la anterior copiada, con el peso que levantó de verdad, y las ajusta sin IA.
 - **Inicio, Entrenar y Rutinas:** la semana en curso, el modo entrenar con reloj de descanso, las rutinas con sus semanas y días (mirar sin registrar) y reabrir semanas o días cerrados.
 - **Semana nueva:** al continuar una rutina, la IA lee lo planificado frente a lo real (con una señal por ejercicio: superó, cumplió o no llegó) y el comentario de cierre, y propone la siguiente. El peso de los ejercicios que ya hacías lo pone el código, no la IA: sube un salto si superaste lo planificado, se mantiene si no llegaste y, si el comentario cuenta cansancio, no sube (y baja un escalón donde no llegaste). La IA solo interpreta el comentario.
 - **Progreso:** resúmenes por día, semana, mes y año (con "Cómo te fue": superaste, cumpliste, no llegaste o subiste y bajaste en cada ejercicio, y números que se tocan para ver su gráfico), radar de músculos, mapa muscular sobre el cuerpo, evolución por ejercicio, calendario y seguimiento del peso con IMC. Solo se continúa la rutina más reciente.
@@ -208,7 +208,7 @@ Son 800 tests. Usan una base SQLite en memoria y una IA simulada: no necesitan P
 
 ### Tests de pantallas (Playwright)
 
-Un navegador de verdad recorre la app: iniciar sesión, "Serie hecha" con el descanso, la columna "Antes" de la tabla de series, el fin del día, cerrar la semana y "Armarla yo". Cada test crea un usuario descartable (`backend/app/scripts/e2e_usuario.py`, que se niega a correr en producción) y lo borra al terminar; ninguno llama a la IA. Con el entorno de desarrollo levantado, desde `frontend/` en tu PC (la primera vez, `npm ci`):
+Un navegador de verdad recorre la app: iniciar sesión, "Serie hecha" con el descanso, la columna "Antes" de la tabla de series, el fin del día, cerrar la semana y la rutina manual. Cada test crea un usuario descartable (`backend/app/scripts/e2e_usuario.py`, que se niega a correr en producción) y lo borra al terminar; ninguno llama a la IA. Con el entorno de desarrollo levantado, desde `frontend/` en tu PC (la primera vez, `npm ci`):
 
 ```bash
 npm run e2e
