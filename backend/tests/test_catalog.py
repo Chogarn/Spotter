@@ -96,7 +96,8 @@ ESTABILIZADORES = [
     ("sentadilla_bulgara", "hamstrings"), ("prensa_piernas", "hamstrings"),
     ("zancadas_mancuernas", "hamstrings"), ("peso_muerto_convencional", "core"),
     ("peso_muerto_convencional", "back"), ("peso_muerto_rumano_barra", "back"),
-    ("peso_muerto_rumano_mancuernas", "back"), ("kettlebell_swing", "core"),
+    ("peso_muerto_rumano_mancuernas", "back"), ("buenos_dias_barra", "back"),
+    ("kettlebell_swing", "core"),
     ("kettlebell_swing", "back"), ("pallof_press", "shoulders"),
     ("rueda_abdominal", "shoulders"), ("pullover_polea", "triceps"),
 ]

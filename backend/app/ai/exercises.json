@@ -1,5 +1,5 @@
 {
-  "_estado": "Aprobado por el usuario el 2026-10-14 (nombres, músculos, niveles, descripciones y alias), salvo los 7 ejercicios de aductores, antebrazo y tibial agregados el 2026-10-26, que esperan su aprobación, y los 3 de espalda (hiperextensiones, Superman y encogimientos) agregados el 2026-11-01 con el visto bueno del usuario. Pendiente, más adelante: revisión por una persona con formación en educación física.",
+  "_estado": "Aprobado por el usuario el 2026-10-14 (nombres, músculos, niveles, descripciones y alias), salvo los 7 ejercicios de aductores, antebrazo y tibial agregados el 2026-10-26, que esperan su aprobación, y los 3 de espalda (hiperextensiones, Superman y encogimientos) agregados el 2026-11-01 con el visto bueno del usuario. Las 40 variantes agregadas el 2026-12-30 (poleas, Smith y máquinas) las aprobó el usuario ese día. Pendiente, más adelante: revisión por una persona con formación en educación física.",
   "version": 2,
   "exercises": [
     {
@@ -2744,6 +2744,823 @@
         "encogimientos de hombros",
         "shrugs",
         "elevación de hombros"
+      ]
+    },
+    {
+      "id": "extension_triceps_nuca_polea_baja_barra",
+      "name": "Extensión de tríceps por detrás de la nuca en polea baja con barra",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "triceps",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "triceps_long"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "De espaldas a la polea baja, se estiran los brazos hacia arriba con una barra desde detrás de la nuca. Trabaja sobre todo el tríceps.",
+      "how_to": "Poné la polea en el punto más bajo y parate de espaldas a ella, con la barra detrás de la nuca y los codos apuntando hacia arriba. Estirá los brazos hacia arriba sin mover los codos ni arquear la espalda. Bajá controlado hasta sentir que el tríceps se estira.",
+      "aliases": [
+        "tríceps tras nuca en polea",
+        "copa en polea"
+      ]
+    },
+    {
+      "id": "extension_triceps_nuca_polea_baja_cuerda",
+      "name": "Extensión de tríceps por detrás de la nuca en polea baja con cuerda",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "triceps",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "triceps_long"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "De espaldas a la polea baja, se estiran los brazos hacia arriba con una cuerda desde detrás de la nuca. Trabaja sobre todo el tríceps.",
+      "how_to": "Con la polea en el punto más bajo, parate de espaldas a ella, con la cuerda detrás de la nuca y los codos apuntando hacia arriba. Estirá los brazos hacia arriba separando apenas las puntas de la cuerda. Bajá controlado, sin abrir los codos.",
+      "aliases": [
+        "tríceps tras nuca con cuerda",
+        "copa con cuerda"
+      ]
+    },
+    {
+      "id": "extension_triceps_adelante_polea_alta_cuerda",
+      "name": "Extensión de tríceps hacia adelante en polea alta con cuerda",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "triceps",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "triceps_long"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "De espaldas a la polea alta y con el torso inclinado, se estiran los brazos hacia adelante con una cuerda. Trabaja sobre todo el tríceps.",
+      "how_to": "De espaldas a la polea alta, con la cuerda detrás de la cabeza, un pie adelante y el torso inclinado. Estirá los brazos hacia adelante sin mover los codos. Volvé lento hasta sentir el estiramiento.",
+      "aliases": [
+        "tríceps de espaldas a la polea alta"
+      ]
+    },
+    {
+      "id": "extension_triceps_una_mano_polea",
+      "name": "Extensión de tríceps a una mano en polea",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "triceps",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "triceps_side"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "Frente a la polea alta, se estira un brazo por vez hacia abajo. Trabaja sobre todo el tríceps.",
+      "how_to": "De pie frente a la polea alta, con el agarre en una mano y el codo pegado al cuerpo. Estirá el brazo hacia abajo sin mover el codo. Volvé lento y repetí con el otro brazo.",
+      "aliases": [
+        "tríceps unilateral en polea"
+      ]
+    },
+    {
+      "id": "extension_triceps_supino_polea",
+      "name": "Extensión de tríceps con agarre supino en polea",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "triceps",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "triceps_side"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "Frente a la polea alta y con las palmas hacia arriba, se estiran los brazos hacia abajo. Trabaja sobre todo el tríceps.",
+      "how_to": "De pie frente a la polea alta, agarrá la barra con las palmas hacia arriba y los codos pegados al cuerpo. Estirá los brazos hacia abajo con las muñecas firmes. Volvé lento, sin separar los codos.",
+      "aliases": [
+        "tríceps con agarre invertido"
+      ]
+    },
+    {
+      "id": "fondos_triceps_maquina",
+      "name": "Fondos de tríceps en máquina",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "triceps",
+      "secondary_muscles": [
+        "chest",
+        "shoulders"
+      ],
+      "detail_muscles": [
+        "triceps_side"
+      ],
+      "mechanic": "compound",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "Sentado en la máquina, se empujan las manijas hacia abajo hasta estirar los brazos. Trabaja sobre todo el tríceps, con ayuda de pecho y hombros.",
+      "how_to": "Sentado, con la espalda apoyada y las manijas a los costados. Empujá hacia abajo hasta estirar los brazos, sin encoger los hombros. Volvé lento hasta que los codos queden a unos 90°.",
+      "aliases": [
+        "máquina de fondos"
+      ]
+    },
+    {
+      "id": "curl_scott_barra_z",
+      "name": "Curl de bíceps en banco Scott con barra Z",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "biceps",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "barbell",
+      "level": "principiante",
+      "description": "Con los brazos apoyados en el banco Scott, se flexionan los codos con una barra Z. Trabaja sobre todo el bíceps.",
+      "how_to": "Sentado en el banco Scott, con la parte de atrás de los brazos apoyada en el almohadón. Subí la barra sin despegar los brazos. Bajá lento hasta casi estirarlos, sin dejarla caer.",
+      "aliases": [
+        "curl predicador con barra",
+        "scott con barra"
+      ]
+    },
+    {
+      "id": "curl_martillo_cuerda_polea",
+      "name": "Curl martillo con cuerda en polea baja",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "biceps",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "Frente a la polea baja, se flexionan los codos con una cuerda y las palmas enfrentadas. Trabaja sobre todo el bíceps.",
+      "how_to": "De pie frente a la polea baja, con la cuerda en las manos y las palmas enfrentadas. Subí flexionando los codos, pegados al cuerpo. Bajá lento hasta estirar los brazos.",
+      "aliases": [
+        "martillo en polea",
+        "curl con cuerda"
+      ]
+    },
+    {
+      "id": "curl_una_mano_polea_baja",
+      "name": "Curl de bíceps a una mano en polea baja",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "biceps",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "Frente a la polea baja, se flexiona un codo por vez. Trabaja sobre todo el bíceps.",
+      "how_to": "De pie frente a la polea baja, con el agarre en una mano y la palma hacia arriba. Subí la mano sin mover el codo. Bajá lento y repetí con el otro brazo.",
+      "aliases": [
+        "curl unilateral en polea"
+      ]
+    },
+    {
+      "id": "curl_poleas_altas_brazos_abiertos",
+      "name": "Curl de bíceps en poleas altas con brazos abiertos",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "biceps",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "Entre dos poleas altas y con los brazos abiertos, se llevan las manos hacia la cabeza. Trabaja sobre todo el bíceps.",
+      "how_to": "De pie entre dos poleas altas, con los brazos abiertos a la altura de los hombros y las palmas hacia arriba. Llevá las manos hacia la cabeza sin bajar los codos. Volvé lento hasta casi estirar los brazos.",
+      "aliases": [
+        "curl en cruz",
+        "doble bíceps en polea"
+      ]
+    },
+    {
+      "id": "curl_espaldas_polea_baja",
+      "name": "Curl de bíceps de espaldas a la polea baja",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "biceps",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "De espaldas a la polea baja, se flexiona un codo por vez con el brazo por detrás del cuerpo. Trabaja sobre todo el bíceps.",
+      "how_to": "De espaldas a la polea baja, con el agarre en una mano y el brazo un poco por detrás del cuerpo. Flexioná el codo sin llevarlo hacia adelante. Bajá lento hasta sentir el estiramiento y repetí con el otro brazo.",
+      "aliases": [
+        "curl bayesian"
+      ]
+    },
+    {
+      "id": "press_banca_smith",
+      "name": "Press de banca en máquina Smith",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "chest",
+      "secondary_muscles": [
+        "triceps",
+        "shoulders"
+      ],
+      "detail_muscles": [
+        "chest_lower"
+      ],
+      "mechanic": "compound",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "Acostado en el banco, se baja la barra guiada de la Smith al pecho y se empuja hacia arriba. Trabaja sobre todo el pecho, con ayuda de tríceps y hombros.",
+      "how_to": "Acostado, con la barra sobre la mitad del pecho y los omóplatos juntos. Girá la barra para destrabarla y bajala controlada hasta rozar el pecho. Empujá hasta estirar los brazos y trabala al terminar.",
+      "aliases": [
+        "banca en smith"
+      ]
+    },
+    {
+      "id": "press_inclinado_smith",
+      "name": "Press inclinado en máquina Smith",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "chest",
+      "secondary_muscles": [
+        "shoulders",
+        "triceps"
+      ],
+      "detail_muscles": [
+        "chest_upper"
+      ],
+      "mechanic": "compound",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "En un banco inclinado, se baja la barra guiada de la Smith a la parte alta del pecho y se empuja. Trabaja sobre todo el pecho, con ayuda de hombros y tríceps.",
+      "how_to": "Con el banco inclinado y la barra sobre la parte alta del pecho, destrabala. Bajá controlado hasta rozar el pecho. Empujá sin despegar la espalda del banco.",
+      "aliases": [
+        "inclinado en smith"
+      ]
+    },
+    {
+      "id": "press_declinado_barra",
+      "name": "Press declinado con barra",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "chest",
+      "secondary_muscles": [
+        "triceps",
+        "shoulders"
+      ],
+      "detail_muscles": [
+        "chest_lower"
+      ],
+      "mechanic": "compound",
+      "equipment": "barbell",
+      "level": "intermedio",
+      "description": "En un banco declinado, se baja la barra a la parte baja del pecho y se empuja hacia arriba. Trabaja sobre todo el pecho, con ayuda de tríceps y hombros.",
+      "how_to": "En el banco declinado, con las piernas bien trabadas y los omóplatos juntos. Bajá la barra hacia la parte baja del pecho. Empujá hasta estirar los brazos; pedí ayuda para sacar y dejar la barra.",
+      "aliases": [
+        "banca declinada"
+      ]
+    },
+    {
+      "id": "cruce_poleas_abajo_arriba",
+      "name": "Cruce de poleas de abajo hacia arriba",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "chest",
+      "secondary_muscles": [
+        "shoulders"
+      ],
+      "detail_muscles": [
+        "chest_upper"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "De pie entre dos poleas bajas, se suben las manos en arco hasta juntarlas frente al pecho. Trabaja sobre todo el pecho, con ayuda de hombros.",
+      "how_to": "De pie entre dos poleas bajas, con un paso al frente y los codos apenas flexionados. Subí las manos en arco hasta juntarlas frente a la parte alta del pecho. Bajá lento hasta sentir el estiramiento.",
+      "aliases": [
+        "cruce de poleas bajas"
+      ]
+    },
+    {
+      "id": "cruce_poleas_altura_pecho",
+      "name": "Cruce de poleas a la altura del pecho",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "chest",
+      "secondary_muscles": [
+        "shoulders"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "De pie entre dos poleas a la altura del pecho, se juntan las manos al frente en arco. Trabaja sobre todo el pecho, con ayuda de hombros.",
+      "how_to": "Con las poleas a la altura del pecho, un paso al frente y los codos apenas flexionados. Juntá las manos al frente en arco. Volvé lento, sin que el peso te tire los brazos hacia atrás.",
+      "aliases": [
+        "cruce de poleas medias",
+        "aperturas de pie en polea"
+      ]
+    },
+    {
+      "id": "aperturas_banco_poleas_bajas",
+      "name": "Aperturas en banco con poleas bajas",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "chest",
+      "secondary_muscles": [
+        "shoulders"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "Acostado entre dos poleas bajas, se abren los brazos en arco y se vuelven a juntar sobre el pecho. Trabaja sobre todo el pecho, con ayuda de hombros.",
+      "how_to": "Acostado en un banco entre dos poleas bajas, con los brazos hacia arriba y los codos apenas flexionados. Abrí los brazos en arco hasta sentir el estiramiento. Volvé a juntar las manos sobre el pecho.",
+      "aliases": [
+        "aperturas en polea acostado"
+      ]
+    },
+    {
+      "id": "jalon_pecho_supino",
+      "name": "Jalón al pecho con agarre supino",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "back",
+      "secondary_muscles": [
+        "biceps"
+      ],
+      "detail_muscles": [
+        "back_lats"
+      ],
+      "mechanic": "compound",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "Sentado, se lleva la barra de la polea alta al pecho con las palmas hacia uno. Trabaja sobre todo la espalda, con ayuda de bíceps.",
+      "how_to": "Sentado, con los muslos fijos, agarrá la barra al ancho de los hombros con las palmas hacia vos. Llevala a la parte alta del pecho con los codos cerca del cuerpo. Volvé lento hasta estirar los brazos.",
+      "aliases": [
+        "jalón supino",
+        "jalón invertido"
+      ]
+    },
+    {
+      "id": "dominadas_supinas",
+      "name": "Dominadas con agarre supino",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "back",
+      "secondary_muscles": [
+        "biceps"
+      ],
+      "detail_muscles": [
+        "back_lats"
+      ],
+      "mechanic": "compound",
+      "equipment": "bodyweight",
+      "level": "avanzado",
+      "description": "Colgado de una barra con las palmas hacia uno, se sube el cuerpo hasta pasar el mentón. Trabaja sobre todo la espalda, con ayuda de bíceps.",
+      "how_to": "Colgado de la barra con las palmas hacia vos y las manos al ancho de los hombros. Subí hasta pasar el mentón por encima de la barra, sin balancearte. Bajá lento hasta estirar los brazos.",
+      "aliases": [
+        "dominadas supinas",
+        "chin ups"
+      ]
+    },
+    {
+      "id": "encogimientos_barra",
+      "name": "Encogimientos de hombros con barra",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "back",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "back_mid"
+      ],
+      "mechanic": "isolation",
+      "equipment": "barbell",
+      "level": "principiante",
+      "description": "De pie con una barra frente a los muslos, se suben los hombros hacia las orejas y se bajan con control. Trabaja sobre todo la espalda.",
+      "how_to": "De pie, con la barra frente a los muslos y los brazos estirados. Subí los hombros hacia las orejas sin doblar los codos y pausá un segundo. Bajá lento.",
+      "aliases": [
+        "encogimientos con barra",
+        "trapecio con barra"
+      ]
+    },
+    {
+      "id": "remo_smith",
+      "name": "Remo en máquina Smith",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "back",
+      "secondary_muscles": [
+        "biceps"
+      ],
+      "detail_muscles": [
+        "back_mid"
+      ],
+      "mechanic": "compound",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "Con el torso inclinado, se lleva la barra guiada de la Smith hacia el abdomen. Trabaja sobre todo la espalda, con ayuda de bíceps.",
+      "how_to": "Inclinado hacia adelante desde la cadera, con la espalda recta y la barra colgando. Llevá la barra hacia el abdomen juntando los omóplatos. Bajá lento hasta estirar los brazos.",
+      "aliases": [
+        "remo en smith"
+      ]
+    },
+    {
+      "id": "remo_polea_baja_ancho",
+      "name": "Remo en polea baja con agarre ancho",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "back",
+      "secondary_muscles": [
+        "biceps"
+      ],
+      "detail_muscles": [
+        "back_mid"
+      ],
+      "mechanic": "compound",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "Sentado frente a la polea baja, se lleva una barra larga hacia el pecho con las manos bien abiertas. Trabaja sobre todo la espalda, con ayuda de bíceps.",
+      "how_to": "Sentado frente a la polea baja, con la barra larga y las manos más abiertas que los hombros. Llevá la barra hacia la parte baja del pecho con los codos hacia afuera. Volvé lento, sin que el torso se vaya hacia adelante.",
+      "aliases": [
+        "remo ancho en polea"
+      ]
+    },
+    {
+      "id": "press_hombros_smith",
+      "name": "Press de hombros en máquina Smith",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "shoulders",
+      "secondary_muscles": [
+        "triceps"
+      ],
+      "detail_muscles": [
+        "delt_front"
+      ],
+      "mechanic": "compound",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "Sentado, se empuja la barra guiada de la Smith desde el mentón hacia arriba. Trabaja sobre todo los hombros, con ayuda de tríceps.",
+      "how_to": "Sentado, con la espalda apoyada y la barra delante de la cara. Bajala controlada hasta la altura del mentón. Empujá hacia arriba sin arquear la espalda.",
+      "aliases": [
+        "press militar en smith"
+      ]
+    },
+    {
+      "id": "press_hombros_polea",
+      "name": "Press de hombros en polea",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "shoulders",
+      "secondary_muscles": [
+        "triceps"
+      ],
+      "detail_muscles": [
+        "delt_front"
+      ],
+      "mechanic": "compound",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "Entre dos poleas bajas, se empujan los agarres desde los hombros hacia arriba. Trabaja sobre todo los hombros, con ayuda de tríceps.",
+      "how_to": "Entre dos poleas bajas, con un agarre en cada mano a la altura de los hombros. Empujá hacia arriba hasta estirar los brazos. Bajá lento, sin arquear la espalda.",
+      "aliases": [
+        "press militar en polea"
+      ]
+    },
+    {
+      "id": "elevaciones_laterales_maquina",
+      "name": "Elevaciones laterales en máquina",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "shoulders",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "delt_side"
+      ],
+      "mechanic": "isolation",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "Sentado en la máquina, se suben los codos hacia los costados hasta la altura de los hombros. Trabaja sobre todo los hombros.",
+      "how_to": "Sentado, con los brazos contra las almohadillas. Subí los codos hacia los costados hasta la altura de los hombros, sin encogerlos. Bajá lento.",
+      "aliases": [
+        "vuelos laterales en máquina"
+      ]
+    },
+    {
+      "id": "elevaciones_frontales_polea",
+      "name": "Elevaciones frontales en polea",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "push",
+      "primary_muscle": "shoulders",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "delt_front"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "De espaldas a la polea baja, se suben los brazos al frente hasta la altura de los hombros. Trabaja sobre todo los hombros.",
+      "how_to": "De espaldas a la polea baja, con la barra o la cuerda entre las piernas. Subí los brazos casi estirados hasta la altura de los hombros. Bajá lento, sin balancear el cuerpo.",
+      "aliases": [
+        "vuelos frontales en polea"
+      ]
+    },
+    {
+      "id": "pajaros_polea",
+      "name": "Pájaros en polea",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "shoulders",
+      "secondary_muscles": [
+        "back"
+      ],
+      "detail_muscles": [
+        "delt_rear"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "intermedio",
+      "description": "Entre dos poleas, se abren los brazos hacia los costados con los cables cruzados. Trabaja sobre todo los hombros, con ayuda de espalda.",
+      "how_to": "Entre dos poleas a la altura de los hombros, agarrá con cada mano el cable del lado contrario. Abrí los brazos hacia los costados, casi estirados. Volvé lento.",
+      "aliases": [
+        "vuelos posteriores en polea"
+      ]
+    },
+    {
+      "id": "remo_menton_barra_z",
+      "name": "Remo al mentón con barra Z",
+      "kind": "strength",
+      "region": "upper",
+      "direction": "pull",
+      "primary_muscle": "shoulders",
+      "secondary_muscles": [
+        "back",
+        "biceps"
+      ],
+      "detail_muscles": [
+        "delt_side"
+      ],
+      "mechanic": "compound",
+      "equipment": "barbell",
+      "level": "intermedio",
+      "description": "De pie, se sube una barra Z pegada al cuerpo llevando los codos hacia los costados. Trabaja sobre todo los hombros, con ayuda de espalda y bíceps.",
+      "how_to": "De pie, con la barra frente a los muslos y las manos al ancho de los hombros. Subila pegada al cuerpo llevando los codos hacia los costados, sin que pasen la altura de los hombros. Bajá lento; si te molesta el hombro, no lo hagas.",
+      "aliases": [
+        "upright row"
+      ]
+    },
+    {
+      "id": "zancadas_caminando_mancuernas",
+      "name": "Zancadas caminando con mancuernas",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "quadriceps",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "mechanic": "compound",
+      "equipment": "dumbbell",
+      "level": "intermedio",
+      "description": "Se avanza dando pasos largos y bajando la cadera, con una mancuerna en cada mano. Trabaja sobre todo los cuádriceps, con ayuda de glúteos.",
+      "how_to": "Con una mancuerna en cada mano, da un paso largo y bajá hasta que la rodilla de atrás quede cerca del piso. Empujá con la pierna de adelante y da el paso siguiente con la otra. Mantené el torso derecho.",
+      "aliases": [
+        "estocadas caminando"
+      ]
+    },
+    {
+      "id": "zancadas_smith",
+      "name": "Zancadas en máquina Smith",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "quadriceps",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "mechanic": "compound",
+      "equipment": "machine",
+      "level": "intermedio",
+      "description": "Con un pie adelante y la barra guiada de la Smith sobre la espalda, se baja y se sube derecho. Trabaja sobre todo los cuádriceps, con ayuda de glúteos.",
+      "how_to": "Con la barra sobre la espalda, un pie adelante y el otro atrás. Bajá derecho hasta que la rodilla de atrás quede cerca del piso. Subí empujando con la pierna de adelante y después cambiá de pierna.",
+      "aliases": [
+        "estocadas en smith"
+      ]
+    },
+    {
+      "id": "sentadilla_pendulo",
+      "name": "Sentadilla péndulo en máquina",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "quadriceps",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "mechanic": "compound",
+      "equipment": "machine",
+      "level": "intermedio",
+      "description": "En la máquina de péndulo, con la espalda apoyada, se baja y se sube empujando la plataforma. Trabaja sobre todo los cuádriceps, con ayuda de glúteos.",
+      "how_to": "Con la espalda y los hombros contra los almohadones y los pies en la plataforma. Bajá controlado hasta donde puedas sin despegar la espalda ni los talones. Subí empujando con todo el pie.",
+      "aliases": [
+        "péndulo",
+        "pendulum squat"
+      ]
+    },
+    {
+      "id": "peso_muerto_rumano_polea",
+      "name": "Peso muerto rumano en polea",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "hamstrings",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "mechanic": "compound",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "Frente a la polea baja, se lleva la cadera hacia atrás con la espalda recta y se vuelve a subir. Trabaja sobre todo los isquios, con ayuda de glúteos.",
+      "how_to": "Frente a la polea baja, con la barra en las manos y las rodillas apenas flexionadas. Llevá la cadera hacia atrás con la espalda recta hasta sentir el estiramiento atrás de los muslos. Subí empujando la cadera hacia adelante.",
+      "aliases": [
+        "rumano en polea"
+      ]
+    },
+    {
+      "id": "curl_femoral_de_pie",
+      "name": "Curl femoral de pie en máquina",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "hamstrings",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "De pie en la máquina, se flexiona una rodilla por vez llevando el talón hacia el glúteo. Trabaja sobre todo los isquios.",
+      "how_to": "De pie en la máquina, con el muslo apoyado y el rodillo sobre el talón. Flexioná la rodilla llevando el talón hacia el glúteo. Bajá lento y repetí con la otra pierna.",
+      "aliases": [
+        "femoral de pie"
+      ]
+    },
+    {
+      "id": "buenos_dias_barra",
+      "name": "Buenos días con barra",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "hamstrings",
+      "secondary_muscles": [
+        "glutes"
+      ],
+      "mechanic": "compound",
+      "equipment": "barbell",
+      "level": "avanzado",
+      "description": "Con la barra sobre la espalda, se inclina el torso llevando la cadera hacia atrás y se vuelve a subir. Trabaja sobre todo los isquios, con ayuda de glúteos.",
+      "how_to": "Con la barra sobre la espalda alta y las rodillas apenas flexionadas. Llevá la cadera hacia atrás inclinando el torso con la espalda recta. Subí empujando la cadera hacia adelante; empezá con muy poco peso.",
+      "aliases": [
+        "good morning"
+      ]
+    },
+    {
+      "id": "peso_muerto_sumo",
+      "name": "Peso muerto sumo",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "glutes",
+      "secondary_muscles": [
+        "hamstrings",
+        "quadriceps",
+        "adductors"
+      ],
+      "detail_muscles": [
+        "glute_max"
+      ],
+      "mechanic": "compound",
+      "equipment": "barbell",
+      "level": "avanzado",
+      "description": "Con los pies bien abiertos, se levanta la barra del piso empujando con las piernas y estirando la cadera. Trabaja sobre todo los glúteos, con ayuda de isquios, cuádriceps y aductores.",
+      "how_to": "Con los pies bien abiertos y las puntas hacia afuera, agarrá la barra por dentro de las rodillas. Empujá el piso con las piernas y estirá la cadera, con la espalda recta. Bajá con la barra pegada al cuerpo.",
+      "aliases": [
+        "sumo deadlift"
+      ]
+    },
+    {
+      "id": "abduccion_cadera_polea",
+      "name": "Abducción de cadera en polea",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "glutes",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "glute_med"
+      ],
+      "mechanic": "isolation",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "De costado a la polea baja, se abre una pierna por vez hacia el costado. Trabaja sobre todo los glúteos.",
+      "how_to": "De costado a la polea baja, con la tobillera en la pierna de afuera. Abrí la pierna hacia el costado sin inclinar el torso. Volvé lento y repetí con la otra.",
+      "aliases": [
+        "patada lateral en polea"
+      ]
+    },
+    {
+      "id": "pull_through_polea",
+      "name": "Tirón de cadera en polea entre las piernas",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "glutes",
+      "secondary_muscles": [
+        "hamstrings"
+      ],
+      "detail_muscles": [
+        "glute_max"
+      ],
+      "mechanic": "compound",
+      "equipment": "cable",
+      "level": "principiante",
+      "description": "De espaldas a la polea baja, se lleva la cadera hacia adelante con la cuerda entre las piernas. Trabaja sobre todo los glúteos, con ayuda de isquios.",
+      "how_to": "De espaldas a la polea baja, agarrá la cuerda entre las piernas. Llevá la cadera hacia atrás con la espalda recta. Volvé empujando la cadera hacia adelante y apretando los glúteos, sin tirar con los brazos.",
+      "aliases": [
+        "pull through"
+      ]
+    },
+    {
+      "id": "elevacion_talones_smith",
+      "name": "Elevación de talones en máquina Smith",
+      "kind": "strength",
+      "region": "lower",
+      "direction": "none",
+      "primary_muscle": "calves",
+      "secondary_muscles": [],
+      "detail_muscles": [
+        "calf_gastro"
+      ],
+      "mechanic": "isolation",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "De pie con la barra guiada de la Smith sobre la espalda, se suben y se bajan los talones en un escalón. Trabaja sobre todo los gemelos.",
+      "how_to": "De pie, con la barra sobre la espalda y la parte delantera de los pies en un escalón. Subí los talones lo más alto posible. Bajá lento hasta sentir el estiramiento.",
+      "aliases": [
+        "gemelos en smith"
+      ]
+    },
+    {
+      "id": "giros_rusos",
+      "name": "Giros rusos",
+      "kind": "strength",
+      "region": "core",
+      "direction": "none",
+      "primary_muscle": "core",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "bodyweight",
+      "level": "intermedio",
+      "description": "Sentado con el torso inclinado hacia atrás, se gira de un lado al otro. Trabaja sobre todo el abdomen.",
+      "how_to": "Sentado, con las rodillas flexionadas y el torso un poco hacia atrás. Girá el torso de un lado al otro con la espalda recta. Hacelo lento, sin impulso.",
+      "aliases": [
+        "russian twist",
+        "giros con disco"
+      ]
+    },
+    {
+      "id": "crunch_maquina",
+      "name": "Crunch en máquina",
+      "kind": "strength",
+      "region": "core",
+      "direction": "none",
+      "primary_muscle": "core",
+      "secondary_muscles": [],
+      "mechanic": "isolation",
+      "equipment": "machine",
+      "level": "principiante",
+      "description": "Sentado en la máquina, se enrolla el torso hacia adelante contra la resistencia. Trabaja sobre todo el abdomen.",
+      "how_to": "Sentado en la máquina, con la espalda apoyada y las manos en las manijas. Enrollá el torso hacia adelante apretando el abdomen, sin tirar con los brazos. Volvé lento.",
+      "aliases": [
+        "máquina de abdominales"
       ]
     }
   ]

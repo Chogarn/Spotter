@@ -79,29 +79,34 @@ def test_las_partes_finas_del_catalogo_son_las_aprobadas():
 
     assert con("chest_upper") == {
         "press_inclinado_barra", "press_inclinado_mancuernas", "press_inclinado_maquina", "flexiones_declinadas",
+        "press_inclinado_smith", "cruce_poleas_abajo_arriba",
     }
-    assert len(con("chest_lower")) == 9
+    assert len(con("chest_lower")) == 11
     assert con("delt_front") == {
         "press_hombros_barra", "press_hombros_mancuernas", "press_hombros_maquina", "press_arnold",
-        "elevaciones_frontales_mancuernas",
+        "elevaciones_frontales_mancuernas", "press_hombros_smith", "press_hombros_polea", "elevaciones_frontales_polea",
     }
     assert con("delt_side") == {
         "elevaciones_laterales_mancuernas", "elevaciones_laterales_polea", "elevaciones_laterales_banda",
+        "elevaciones_laterales_maquina", "remo_menton_barra_z",
     }
-    assert con("delt_rear") == {"pajaros_mancuernas", "pajaros_maquina", "face_pull"}
+    assert con("delt_rear") == {"pajaros_mancuernas", "pajaros_maquina", "pajaros_polea", "face_pull"}
     assert con("back_lats") == {
         "jalon_pecho_polea", "jalon_agarre_neutro", "dominadas", "dominadas_asistidas", "dominadas_negativas",
-        "pullover_polea", "pullover_mancuerna",
+        "pullover_polea", "pullover_mancuerna", "jalon_pecho_supino", "dominadas_supinas",
     }
-    assert len(con("back_mid")) == 10  # los 9 remos y los encogimientos
+    assert len(con("back_mid")) == 13  # los 11 remos y los 2 encogimientos
     assert con("back_low") == {"hiperextensiones_banco", "superman_suelo"}
-    assert len(con("glute_max")) == 7
-    assert con("glute_med") == {"abduccion_cadera_maquina", "caminata_lateral_banda"}
-    assert con("triceps_long") == {"extension_triceps_sobre_cabeza", "press_frances_barra_z"}
-    assert len(con("triceps_side")) == 6
-    assert len(con("calf_gastro")) == 4
+    assert len(con("glute_max")) == 9
+    assert con("glute_med") == {"abduccion_cadera_maquina", "abduccion_cadera_polea", "caminata_lateral_banda"}
+    assert con("triceps_long") == {
+        "extension_triceps_sobre_cabeza", "press_frances_barra_z", "extension_triceps_nuca_polea_baja_barra",
+        "extension_triceps_nuca_polea_baja_cuerda", "extension_triceps_adelante_polea_alta_cuerda",
+    }
+    assert len(con("triceps_side")) == 9
+    assert len(con("calf_gastro")) == 5
     assert con("calf_soleus") == {"elevacion_talones_sentado_maquina"}
-    assert len(etiquetados) == 65
+    assert len(etiquetados) == 90
     # Cada parte pertenece a su músculo; el cruce de poleas queda sin etiqueta a propósito.
     musculo = {"chest_upper": "chest", "chest_lower": "chest", "delt_front": "shoulders", "delt_side": "shoulders", "delt_rear": "shoulders",
         "back_lats": "back", "back_mid": "back", "back_low": "back",
