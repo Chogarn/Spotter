@@ -11,7 +11,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160, 162, 164.
 - **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132, 163, 165.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146, 163.
-- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161.
+- **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161, 166.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
 - **Despliegue y calidad:** 113 a 115, 127, 147, 159.
 
@@ -1271,6 +1271,15 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Por qué:** *(borrador IA)* Si un ejercicio que la persona hace no está en el catálogo, no lo puede planificar ni registrar.
 - **Decidió la IA sin preguntarte:** la descripción corta de cada uno, que usa el buscador de la IA, porque las fichas no la traían.
 - **Ojo:** sin fuente; falta la revisión de una persona de educación física. la ficha de "Buenos días con barra" contaba la espalda como músculo que ayuda; la sacaste antes de publicar, porque ahí solo estabiliza (R5b), igual que en el peso muerto rumano.
+
+### 166. El ícono de la app instalada es una barra cargada
+- **Fecha:** 2026-12-30
+- **Origen:** tuya: "el ícono del PWA, que es un círculo, no se indica tanto que es una app de gym". Elegiste la opción B de cuatro.
+- **Decisión:** el ícono de la app instalable pasa del disco rojo solo a una **barra cargada**: barra clara y dos pares de discos rojos sobre tinta. Reemplaza el ícono de la decisión 116; el logo SPOTTER (decisión 76) no cambia.
+- **Por qué:** *(borrador IA)* El disco solo se entiende dentro de la palabra SPOTTER; suelto es un círculo. La barra dice "gimnasio" sin leer el nombre.
+- **Descartaste:** el disco de pesa con agarres (A), la mancuerna en diagonal (C) y la pesa rusa hecha con el aro del logo (D).
+- **Decidió la IA sin preguntarte:** el ícono de la pestaña del navegador sigue siendo la barra de tres colores.
+- **Ojo:** en un teléfono que ya la tenía instalada, el ícono puede tardar en cambiar o pedir desinstalar y volver a instalar. Sin ver en un teléfono real.
 
 ## Decisiones abiertas
 
