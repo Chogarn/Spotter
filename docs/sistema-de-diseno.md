@@ -174,6 +174,12 @@ señal, no la diferencia. Lo que sigue es lo que falta:
 - Si el amarillo sobre fondo claro cumple lo que querés; es decisión tuya. El logo es definitivo desde el 2026-10-16 (decisión 76): SPOTTER con la O hecha un disco rojo, sin amarillo ni azul.
 
 
+## Código en discos (2026-12-30)
+
+`CodigoDiscos.tsx` (decisión 168): seis discos con un solo campo invisible encima, así andan pegar, borrar y el
+código que sugiere el teclado. Vacío, borde punteado; con número, relleno azul; mal, rojo; bien, verde; el disco
+que toca escribir lleva el anillo azul de foco. `ReenviarCodigo` muestra la cuenta de un minuto y después el botón.
+
 ## Botón con menú (2026-10-27)
 
 `SelectorChip` (en `SelectorPeriodo.tsx`) es un botón redondo con una flecha ▾ que abre un menú corto debajo; se cierra al elegir, al tocar afuera o con Escape. Reemplaza a las barras de pestañas (Día · Semana · Mes · Año, Semana · Mes · Año, Mes · Año · Todo) para elegir el período o el rango de un gráfico: va a la derecha de la fila, en la misma línea que la fecha o el texto del gráfico, y deja más lugar al contenido. `Festejo.tsx` es el confeti animado de la semana completada (sin movimiento si el aparato pide reducirlo) y `InfoMapa.tsx`, el ⓘ del mapa muscular, con el formato del ⓘ de un ejercicio.

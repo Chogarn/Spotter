@@ -672,6 +672,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Ojo:** probado con tests del backend (582 pasan) y a mano contra PostgreSQL con un usuario descartable (el borrado en cascada y `ai_calls` sin dueño); **el recuadro no se vio en pantalla**. Respaldo previo a la migración en `backups/antes-0025.sql`.
 
 ### 97. Cambiar el correo
+*Actualizada por la decisión 168: al correo nuevo llega un código de 6 números en vez de un enlace.*
 - **Fecha:** 2026-10-26
 - **Decisión:** el cambio se confirma desde el correo **nuevo**, como el registro. `POST /auth/change-email` (con sesión; pide el correo nuevo y la contraseña) guarda el pedido en `email_changes` (migración 0026, una fila por usuario: un pedido nuevo anula el anterior) y manda un enlace de 24 horas a la dirección nueva; la cuenta sigue con el correo viejo hasta que se toque. `POST /auth/confirm-email-change` (pública, con el código del enlace; sirve una sola vez) cambia el correo y **cierra todas las sesiones** con `password_changed_at` (decisión 80): se entra de nuevo con el correo nuevo. **No se avisa al correo viejo.** Valen los topes de correo de siempre (1 por minuto por dirección y el diario). En Cuenta la fila va debajo de Cambiar contraseña (`CambiarCorreo.tsx`) y la pantalla del enlace es `/confirmar-correo`.
 - **Por qué:** El correo nuevo se confirma desde ese mismo correo para asegurar que es de la persona (como en el registro), y pedir la contraseña evita que alguien con la sesión abierta cambie el acceso.
@@ -1301,7 +1302,7 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** los casilleros cuadrados (A) y usarlo solo en el registro.
 - **Cómo funciona:** `email_codes.py` y migración 0036. La base guarda un HMAC con `JWT_SECRET`: un hash común de 6 números se revierte probando el millón. El intento se suma antes de comparar, así muchos pedidos a la vez no prueban más de 5. Confirmar el correo nuevo ahora pide la sesión iniciada (`POST /auth/confirm-email-change`; `/auth/resend-email-change` reenvía).
 - **Decidió la IA sin preguntarte:** que la pantalla del código siga ahí hasta una hora si se cierra la app (guarda el correo en el navegador, nunca el código; está en el aviso legal, sin subir la versión); que los enlaces viejos lleven a la pantalla donde se pide un código; y sacar `APP_URL`, que solo servía para armar los enlaces.
-- **Ojo:** probado en desarrollo con correos reales en Mailpit. Falta probarlo en producción y en un teléfono, incluido si el teclado sugiere el código.
+- **Ojo:** publicado el 2026-12-30; probado en desarrollo con los correos en Mailpit. Falta el recorrido con un correo real en producción y en un teléfono, incluido si el teclado sugiere el código.
 
 ## Decisiones abiertas
 

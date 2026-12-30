@@ -213,7 +213,7 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [x] La rutina manual es manual en todas sus semanas (decisión 162) y el peso de la semana siguiente de la IA lo pone el código (decisión 163). Publicadas ese día.
     - [x] Publicación LinkedIn: "Quinto avance de Spotter" ("Armarla yo" y dónde no usar IA), publicada el 2026-12-25, sin capturas.
     - [ ] Probar en producción una semana siguiente manual y una de la IA: lo superado sube un salto desde lo levantado; con cansancio o dolor en el comentario no sube nada (**Vos**).
-    - [ ] Revisar los "por qué" en borrador de las decisiones 160, 161, 163 y 165 a 167 (**Vos**).
+    - [ ] Revisar los "por qué" en borrador de las decisiones 160, 161, 163 y 165 a 168 (**Vos**).
     - [ ] Activar la verificación en dos pasos de Vercel antes del 20/01/2027 (**Vos**).
     - [ ] **Dolor en las rutinas de la IA** (primero, por seguridad): con "me tiro el hombro en el press de hombros" dejó ese press con el mismo peso. Mostrar la propuesta antes de construir; el usuario la dejó para más adelante.
     - [ ] **La IA cambia ejercicios que tenía que mantener** cuando el comentario cuenta cansancio o dolor. Conviene resolverlo junto con el anterior.
@@ -228,6 +228,9 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [x] Ícono nuevo de la app y de la pestaña: una barra cargada (decisión 166).
     - [x] Bienvenida nueva, como landing page: la mezcla de "La barra" y "La app" (decisión 167).
     - [x] Ver la Bienvenida nueva y el ícono en un teléfono real (hecho el 2026-12-30; para ver el ícono nuevo hubo que reinstalar la app).
+    - [x] Código de 6 números por correo en vez de enlace, en el registro, recuperar la contraseña y cambiar el correo (decisión 168, migración 0036 en Neon). Publicado ese día.
+    - [ ] Probar el código en producción con un correo real y la app instalada: que al volver del correo la pantalla siga ahí y si el teclado lo sugiere (**Vos**).
+    - [ ] Opcional: borrar la variable `APP_URL` de Vercel, que ya no se usa (**Vos**).
   - **Cierre (18 y 19/12):** [ ] actualizar `CLAUDE.md` y este backlog y cerrar #41.
   - **Orden:** las revisiones van primero porque dependen de terceros; los tests antes de partir archivos para no romper sin enterarnos; cada idea va en la semana en que se toca su archivo, y la ayuda del modo entrenar después de partirlo.
   - **Para decidir después del 19/12 (ideas de Myosin que necesitan diseño del usuario):** récords personales (peso real máximo, no un 1RM estimado; se relaciona con "Logros y récords personales" de Ideas futuras), "Similares" en el panel ⓘ (con la lógica de `ai/swap.py`, solo informativo) y las series por músculo como barras con la franja de R3 en Progreso (cambia lo elegido en la decisión 92).
