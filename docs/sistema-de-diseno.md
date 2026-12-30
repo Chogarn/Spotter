@@ -56,7 +56,9 @@ texto en Barlow.
 - **Radio base:** `--radius: 0.875rem`.
 
 ### Patrones
-- **Encabezado oscuro** con un disco asomando (Inicio, acceso, bienvenida).
+- **Encabezado oscuro** con un disco asomando (Inicio, acceso).
+- **Bienvenida** (decisión 167): página larga sobre tinta, con una barra cargada, una pila de discos anchos
+  (rojo, azul, amarillo y verde) y un mosaico sobre el fondo claro.
 - **Asistente** de una pregunta por pantalla (`Asistente.tsx`): progreso, flecha, Cancelar, Continuar.
 - **Barra de abajo** fija con Entrenar elevado.
 - **Carga:** barra con discos que se suman (`Cargando.tsx`); generación en pantalla completa.

@@ -143,8 +143,18 @@ Los días se nombran por orden y no por día de la semana (no hay "lunes" ni "ma
 ### La barra de abajo
 Fija, siempre, también en la computadora. **Mini barra "entrenando ahora"** (decisión 92): mientras haya un día empezado y sin completar, una píldora oscura encima de la barra, en toda pantalla salvo el modo entrenar (decisión 124), con el día, el contador y el ejercicio activo; "Seguir" vuelve al modo entrenar. Si corre el reloj de descanso, la misma píldora muestra la cuenta atrás y al terminar vuelve el contador. Tiene **tres lugares**: **Inicio**, **Entrenar** (al centro, redondo y elevado) y **Perfil**. Rutinas y Progreso se abren desde Inicio, y mientras se está en ellos Inicio queda marcado.
 
+### La Bienvenida (`/` sin sesión, decisión 167)
+Es la portada pública. De arriba a abajo:
+
+- **Portada:** "Cada semana, los kilos que te tocan", con "Crear cuenta", "Ver cómo funciona" e "Iniciar sesión" arriba a la derecha. Abajo, una barra que se carga con discos y un teléfono en el medio.
+- **La semana en cuatro discos anchos:** la IA propone, entrenás (con series de muestra que se tocan y arrancan el descanso), cerrás la semana y los kilos suben.
+- **"Y ves cómo avanzás":** mapa muscular, calendario, rutina manual y evolución de un ejercicio, con datos de ejemplo.
+- **Cierre:** "Crear cuenta", la demo de YouTube, "Instalar la app en tu teléfono" (solo en el teléfono y sin instalar) y el aviso legal.
+
+Con la app ya instalada queda solo la parte de arriba, con "Crear cuenta" e "Iniciar sesión".
+
 ### Inicio (`/`)
-- **Franja oscura** (decisiones 78 y 79: todas las pantallas la llevan, menos el modo entrenar; Entrenar y el día llevan aro amarillo) con el logo, "Hola, nombre" y dos aros asomando (el rojo grande y uno azul, como en la bienvenida; decisión 77). Sin fecha: no aportaba, porque los días del plan son "Día 1, Día 2" (a pedido del usuario, 2026-10-16).
+- **Franja oscura** (decisiones 78 y 79: todas las pantallas la llevan, menos el modo entrenar; Entrenar y el día llevan aro amarillo) con el logo, "Hola, nombre" y dos aros asomando (el rojo grande y uno azul; decisión 77). Sin fecha: no aportaba, porque los días del plan son "Día 1, Día 2" (a pedido del usuario, 2026-10-16).
 - **"Hoy te toca":** la tarjeta principal. Con semana activa muestra la rutina, el número de semana, los discos de los días (el que toca hoy con aro azul), "N de M días", el próximo día con su duración y **Empezar día N**. Con todos los días completados muestra el confeti, "Semana completada" y **Cerrar semana** (decisión 128). Sin semana activa muestra las opciones de Generar. Después de cerrar un día, la tarjeta muestra directo el próximo con **Empezar** (se puede hacer más de un día en la misma fecha; el festejo del día se ve solo en el modo entrenar, ajuste de la decisión 154); con un día empezado, "Seguir entrenando" (decisión 124).
 - **Aviso** de propuesta de la IA pendiente.
 - **Tus rutinas:** "Tus rutinas" y "Nueva rutina" (abre el asistente o avisa).
