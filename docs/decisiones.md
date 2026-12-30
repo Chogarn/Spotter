@@ -1285,10 +1285,11 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Fecha:** 2026-12-30
 - **Origen:** tuya: "tenemos que diseñar la landing page, lo que hay ahora es demasiado básico". Elegiste la A de tres páginas completas.
 - **Decisión:** la portada sin sesión (`/`) pasa de logo, tres puntos y botones a una página completa. Arriba, "Cada semana, los kilos que te tocan" y una barra que se carga con los discos. Al bajar, una pila de discos cada vez más angostos sobre la barra parada, uno por paso: la IA propone, entrenás, cerrás la semana y los kilos suben. Al final, "Crear cuenta", la demo de YouTube e "Instalar la app en tu teléfono".
+- **Ajuste del mismo día:** pediste una mezcla de A y C (diseño D) y reemplazó a la A. El teléfono con el modo entrenar va en el medio de la barra, en "Entrenás serie por serie" hay series que se tocan y un descanso que arranca, y se suma "Y ves cómo avanzás": mapa muscular, calendario, rutina manual y evolución de un ejercicio.
 - **Por qué:** *(borrador IA)* Quien llega sin conocer Spotter tiene que entender qué hace antes de crear una cuenta. La barra y los discos lo dicen con dibujos y combinan con el ícono nuevo (decisión 166).
-- **Descartaste:** B, "Probala" (elegir cómo te fue y ver el peso siguiente), y C, "La app" (un teléfono y un mosaico de funciones).
-- **Decidió la IA sin preguntarte:** los textos; "Crear cuenta" es el botón principal e "Iniciar sesión" va arriba a la derecha; el botón de instalar pasó al final; con la app ya instalada se ve solo la parte de arriba, con "Crear cuenta" e "Iniciar sesión"; los discos entran una sola vez y sin movimiento si la persona lo pidió así; no dice que es gratis.
-- **Ojo:** las dos pantallas que se ven son capturas (`src/app/bienvenida/*.webp`): si cambia el modo entrenar o la propuesta, hay que rehacerlas. Los datos son de ejemplo. Sin ver en un teléfono real.
+- **Descartaste:** B, "Probala" (elegir cómo te fue y ver el peso siguiente), y la A y la C por separado.
+- **Decidió la IA sin preguntarte:** los textos; "Crear cuenta" es el botón principal e "Iniciar sesión" va arriba a la derecha; el botón de instalar pasó al final; con la app ya instalada se ve solo la parte de arriba, con "Crear cuenta" e "Iniciar sesión"; los discos entran una sola vez y sin movimiento si la persona lo pidió así; no dice que es gratis; el descanso de muestra corre de verdad al tocar una serie.
+- **Ojo:** las tres pantallas que se ven son capturas (`src/app/bienvenida/*.webp`): si cambia el modo entrenar, la propuesta o el mapa, hay que rehacerlas. Los datos son de ejemplo. Sin ver en un teléfono real.
 
 ## Decisiones abiertas
 

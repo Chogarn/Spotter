@@ -8,12 +8,14 @@ import { Button } from "@/components/ui/button";
 import { cn } from "cn";
 
 import entrenar from "./entrenar.webp";
+import mapa from "./mapa.webp";
 import propuesta from "./propuesta.webp";
+import { SerieDeMuestra } from "./SerieDeMuestra";
 
 // La portada pública, para quien no tiene sesión (decisión 167). Se ve en "/" (el proxy reescribe la
 // raíz a esta ruta cuando no hay cookie de sesión); quien ya inició sesión ve Inicio.
-// Diseño "La barra": arriba, una barra que se carga con los discos; al bajar, la página es una pila
-// de discos sobre la barra parada, uno por paso de la semana.
+// Arriba, una barra que se carga con los discos y el teléfono en el medio; al bajar, una pila de discos
+// sobre la barra parada, uno por paso de la semana, y un mosaico con lo que la app muestra del avance.
 // Con la app ya instalada (`instalada:`) queda solo la parte de arriba, con los botones para entrar.
 
 const DEMO = "https://youtu.be/lNjnzj29kY4";
@@ -36,7 +38,7 @@ function Barra() {
     <svg
       aria-hidden="true"
       viewBox="0 0 1200 330"
-      className="relative left-1/2 mt-9 block w-[max(100%,540px)] max-w-none -translate-x-1/2"
+      className="absolute top-5 left-1/2 block w-[max(100%,800px)] max-w-none -translate-x-1/2 md:top-9 instalada:static instalada:left-auto instalada:mx-[calc(50%-max(50%,270px))] instalada:w-[max(100%,540px)] instalada:translate-x-0"
     >
       <rect y="154" width="1200" height="22" className="fill-background" />
       <rect x="392" y="142" width="16" height="46" rx="4" className="fill-input" />
@@ -61,14 +63,28 @@ function Barra() {
   );
 }
 
-// Una pantalla real de la app en un teléfono, cortada por el borde de abajo del disco.
-function Telefono({ src, alt }: { src: StaticImageData; alt: string }) {
+// Una pantalla real de la app dentro de un teléfono.
+function Telefono({
+  src,
+  alt,
+  eager,
+  className,
+}: {
+  src: StaticImageData;
+  alt: string;
+  eager?: boolean;
+  className?: string;
+}) {
   return (
-    <div className="-mb-7 h-80 w-full max-w-[17rem] justify-self-center overflow-hidden sm:-mb-12 md:-mb-14">
-      <div className="overflow-hidden rounded-[2.4rem] border-[9px] border-[#0c1322] bg-[#0c1322]">
-        {/* Ya viene chica y en webp: no hace falta pasarla por el optimizador de Vercel. */}
-        <Image src={src} alt={alt} unoptimized className="block h-auto w-full rounded-[1.8rem]" />
-      </div>
+    <div className={cn("overflow-hidden rounded-[2.4rem] border-[9px] border-[#0c1322] bg-[#0c1322]", className)}>
+      {/* Ya viene chica y en webp: no hace falta pasarla por el optimizador de Vercel. */}
+      <Image
+        src={src}
+        alt={alt}
+        unoptimized
+        loading={eager ? "eager" : "lazy"}
+        className="block h-auto w-full rounded-[1.8rem]"
+      />
     </div>
   );
 }
@@ -101,6 +117,63 @@ function Paso({
   );
 }
 
+// Los días entrenados del calendario de ejemplo (4 semanas).
+const ENTRENADOS = [0, 2, 3, 5, 7, 9, 10, 12, 14, 16, 18, 21, 22];
+
+// El peso del press de banca de ejemplo, semana a semana: x, y de cada punto.
+const EVOLUCION = [
+  [20, 140],
+  [120, 140],
+  [220, 108],
+  [320, 76],
+  [420, 76],
+  [500, 36],
+];
+
+function Evolucion() {
+  const linea = `M${EVOLUCION.map((punto) => punto.join(" ")).join(" L")}`;
+  return (
+    <svg viewBox="0 0 560 170" role="img" aria-label="Press de banca, de 50 a 62,5 kg en seis semanas" className="w-full">
+      <path d={`${linea} V165 H20Z`} className="fill-disco-verde/15" />
+      <path d={linea} fill="none" strokeWidth="6" strokeLinejoin="round" className="stroke-disco-verde" />
+      {EVOLUCION.slice(0, -1).map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="7" strokeWidth="5" className="fill-card stroke-disco-verde" />
+      ))}
+      <circle cx="500" cy="36" r="11" className="fill-disco-azul" />
+      <g className="fill-disco-tinta font-heading text-[26px] font-bold">
+        <text x="14" y="120">50 kg</text>
+        <text x="400" y="26">62,5 kg</text>
+      </g>
+    </svg>
+  );
+}
+
+// Una pieza del mosaico "Y ves cómo avanzás". Las anchas ocupan dos tercios de la fila.
+function Pieza({
+  titulo,
+  ancha,
+  className,
+  children,
+}: {
+  titulo: string;
+  ancha?: boolean;
+  className: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div
+      className={cn(
+        "flex min-h-[17rem] flex-col justify-between gap-5 overflow-hidden rounded-[2rem] p-7 md:min-h-80",
+        ancha && "md:col-span-2",
+        className,
+      )}
+    >
+      <h3 className="m-0 font-heading text-[2rem] leading-none font-bold text-balance md:text-[2.5rem]">{titulo}</h3>
+      {children}
+    </div>
+  );
+}
+
 export default function Bienvenida() {
   return (
     <main className="flex flex-1 flex-col overflow-hidden bg-primary text-primary-foreground">
@@ -111,14 +184,15 @@ export default function Bienvenida() {
         </Link>
       </header>
 
-      <div className="mx-auto w-full max-w-6xl px-5 pt-6 md:pt-12">
-        <h1 className="m-0 max-w-[13ch] text-[3.1rem] leading-[0.95] text-balance sm:text-7xl md:text-8xl">
-          Cada semana, los kilos que te tocan
+      <div className="mx-auto grid w-full max-w-6xl justify-items-center px-5 pt-5 text-center md:pt-10">
+        <h1 className="m-0 text-[3.1rem] leading-[0.95] text-balance sm:text-7xl md:text-8xl">
+          Cada semana, <br />
+          los kilos <span className="whitespace-nowrap">que te tocan</span>
         </h1>
         <p className="mt-5 mb-7 max-w-[34rem] text-xl text-pretty text-primary-foreground/80">
           Spotter arma tu rutina de gimnasio, anota lo que levantás y prepara la semana siguiente con eso.
         </p>
-        <div className="flex flex-col gap-3 sm:flex-row">
+        <div className="flex w-full flex-col justify-center gap-3 sm:flex-row">
           <Button size="xl" className={cn("sm:px-7", CLARO)} nativeButton={false} render={<Link href="/registro" />}>
             Crear cuenta
           </Button>
@@ -143,9 +217,17 @@ export default function Bienvenida() {
         </div>
       </div>
 
-      <Barra />
+      <div className="relative mt-8 h-[430px] overflow-hidden md:h-[540px] instalada:h-auto">
+        <Barra />
+        <Telefono
+          src={entrenar}
+          alt="El modo entrenar, con la serie que toca y el botón Serie hecha"
+          eager
+          className="absolute top-0 left-1/2 w-[236px] -translate-x-1/2 md:w-[290px] instalada:hidden"
+        />
+      </div>
 
-      <section id="como-funciona" aria-label="Cómo funciona" className="relative mt-14 pb-24 instalada:hidden">
+      <section id="como-funciona" aria-label="Cómo funciona" className="relative pb-24 instalada:hidden">
         {/* La barra parada, que asoma entre disco y disco. */}
         <span aria-hidden="true" className="absolute inset-y-0 left-1/2 w-6 -translate-x-1/2 bg-background" />
         <ol className="m-0 grid list-none gap-3.5 p-0">
@@ -154,14 +236,16 @@ export default function Bienvenida() {
             texto="Con tu objetivo, tu nivel y tus días. La aceptás o la descartás."
             className="w-[min(70rem,94%)] bg-disco-rojo"
           >
-            <Telefono src={propuesta} alt="La semana que propone la IA, con los ejercicios del día 1" />
+            <div className="-mb-7 h-80 w-full max-w-[17rem] justify-self-center overflow-hidden sm:-mb-12 md:-mb-14">
+              <Telefono src={propuesta} alt="La semana que propone la IA, con los ejercicios del día 1" />
+            </div>
           </Paso>
           <Paso
             titulo="Entrenás serie por serie"
-            texto="Tocás “Serie hecha” y el descanso arranca solo."
+            texto="Tocás la serie que hiciste y el descanso arranca solo."
             className="w-[min(64rem,90%)] bg-disco-azul"
           >
-            <Telefono src={entrenar} alt="El modo entrenar, con la serie que toca y el botón Serie hecha" />
+            <SerieDeMuestra />
           </Paso>
           <Paso
             titulo="Cerrás la semana"
@@ -199,7 +283,40 @@ export default function Bienvenida() {
         </ol>
       </section>
 
-      <section className="relative instalada:hidden">
+      <section className="bg-background text-foreground instalada:hidden">
+        <div className="mx-auto w-full max-w-6xl px-5 py-16 md:py-28">
+          <h2 className="mt-0 mb-8 text-[2.5rem] leading-none font-bold md:text-6xl">Y ves cómo avanzás</h2>
+          <div className="grid gap-3.5 md:grid-cols-3">
+            <Pieza titulo="Mirá qué músculos trabajaste" ancha className="bg-disco-azul pb-0 text-white md:flex-row">
+              <Telefono
+                src={mapa}
+                alt="El mapa muscular, con los músculos trabajados en la semana"
+                className="-mb-60 w-full max-w-[16rem] flex-none self-center md:self-start"
+              />
+            </Pieza>
+            <Pieza titulo="Los días que fuiste" className="bg-disco-verde-texto text-white">
+              <div role="img" aria-label="Un mes del calendario, con los días entrenados" className="grid grid-cols-7 gap-1.5">
+                {Array.from({ length: 28 }, (_, dia) => (
+                  <span
+                    key={dia}
+                    className={cn("aspect-square rounded-full", ENTRENADOS.includes(dia) ? "bg-white" : "bg-white/20")}
+                  />
+                ))}
+              </div>
+            </Pieza>
+            <Pieza titulo="¿Ya tenés tu rutina?" className="bg-disco-amarillo text-disco-tinta">
+              <p className="m-0 text-lg">
+                Cargala a mano, sin IA. Cada semana se copia la anterior, con lo que levantaste.
+              </p>
+            </Pieza>
+            <Pieza titulo="Cada ejercicio, semana a semana" ancha className="bg-card">
+              <Evolucion />
+            </Pieza>
+          </div>
+        </div>
+      </section>
+
+      <section className="relative overflow-hidden instalada:hidden">
         <span
           aria-hidden="true"
           className="absolute -top-24 -right-32 size-52 rounded-full border-[28px] border-disco-rojo md:top-auto md:-right-36 md:-bottom-48 md:size-[26rem] md:border-[50px]"

@@ -13,6 +13,15 @@ test("la Bienvenida lleva a crear la cuenta y a iniciar sesión, y entra a 360 p
     .evaluateAll((es) => es.filter((e) => e.getBoundingClientRect().right > 360).map((e) => e.textContent));
   expect(afuera).toEqual([]);
 
+  // Las series de muestra se tocan, y al marcar una arranca el descanso.
+  const serie = page.getByRole("button", { name: "Serie 3" });
+  await expect(page.getByText("1:05")).toBeVisible();
+  await expect(async () => {
+    if ((await serie.getAttribute("aria-pressed")) === "false") await serie.click();
+    await expect(page.getByText(/^1:2\d$/)).toBeVisible({ timeout: 3000 });
+  }).toPass();
+  await expect(serie).toHaveAttribute("aria-pressed", "true");
+
   await page.getByRole("button", { name: "Crear cuenta" }).first().click();
   await expect(page).toHaveURL(/\/registro$/);
 
