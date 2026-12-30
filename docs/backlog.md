@@ -213,7 +213,7 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [x] La rutina manual es manual en todas sus semanas (decisión 162) y el peso de la semana siguiente de la IA lo pone el código (decisión 163). Publicadas ese día.
     - [x] Publicación LinkedIn: "Quinto avance de Spotter" ("Armarla yo" y dónde no usar IA), publicada el 2026-12-25, sin capturas.
     - [ ] Probar en producción una semana siguiente manual y una de la IA: lo superado sube un salto desde lo levantado; con cansancio o dolor en el comentario no sube nada (**Vos**).
-    - [ ] Revisar los "por qué" en borrador de las decisiones 160, 162 y 163 (**Vos**).
+    - [ ] Revisar los "por qué" en borrador de las decisiones 160, 161, 163 y 165 (**Vos**).
     - [ ] Activar la verificación en dos pasos de Vercel antes del 20/01/2027 (**Vos**).
     - [ ] **Dolor en las rutinas de la IA** (primero, por seguridad): con "me tiro el hombro en el press de hombros" dejó ese press con el mismo peso. Mostrar la propuesta antes de construir; el usuario la dejó para más adelante.
     - [ ] **La IA cambia ejercicios que tenía que mantener** cuando el comentario cuenta cansancio o dolor. Conviene resolverlo junto con el anterior.
@@ -223,6 +223,7 @@ Medido el 2026-11-16 con Cloudflare (3 llamadas reales): ese día escribió unos
     - [x] Rutina manual como planilla en blanco, aparte de la IA (decisión 164, migración 0035).
     - [x] Migración 0035 aplicada en Neon el 2026-12-30, antes de publicar.
     - [x] 40 ejercicios nuevos aprobados, cargados e indexados en desarrollo (decisión 165; el catálogo pasa a 167).
+    - [ ] Probar en producción la rutina manual y buscar los ejercicios nuevos, por ejemplo "nuca" (**Vos**).
     - [x] Sus vectores copiados a Neon el 2026-12-30 (los 167 iguales a desarrollo).
   - **Cierre (18 y 19/12):** [ ] actualizar `CLAUDE.md` y este backlog y cerrar #41.
   - **Orden:** las revisiones van primero porque dependen de terceros; los tests antes de partir archivos para no romper sin enterarnos; cada idea va en la semana en que se toca su archivo, y la ayuda del modo entrenar después de partirlo.
