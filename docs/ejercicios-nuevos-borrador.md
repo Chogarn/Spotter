@@ -1,6 +1,6 @@
-# Ejercicios nuevos para el catálogo (borrador)
+# Ejercicios nuevos para el catálogo
 
-**Estado: sin aprobar (2026-12-30).** Son 40 fichas para corregir antes de cargarlas en `backend/app/ai/exercises.json`. El nivel, los músculos y el "Cómo hacerlo" los redactó la IA sin una fuente: falta tu revisión y la de una persona de educación física. Podés tachar, corregir o sumar.
+**Estado: aprobadas por el usuario y cargadas en `backend/app/ai/exercises.json` el 2026-12-30.** Son 40 fichas; el catálogo es el que manda. El nivel, los músculos y el "Cómo hacerlo" los redactó la IA sin una fuente: falta la revisión de una persona de educación física.
 
 La máquina Smith va como "máquina", igual que la sentadilla en Smith que ya está.
 
@@ -252,7 +252,7 @@ La máquina Smith va como "máquina", igual que la sentadilla en Smith que ya es
 ### 34. Buenos días con barra
 
 - **Equipo:** barra · **Nivel:** avanzado · **Tipo:** compuesto
-- **También ayudan:** glúteos, espalda
+- **También ayudan:** glúteos
 - **También se busca como:** good morning
 - **Cómo hacerlo:** Con la barra sobre la espalda alta y las rodillas apenas flexionadas. Llevá la cadera hacia atrás inclinando el torso con la espalda recta. Subí empujando la cadera hacia adelante; empezá con muy poco peso.
 

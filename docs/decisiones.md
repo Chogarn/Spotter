@@ -9,7 +9,7 @@ Las decisiones importantes del producto, con quién las tomó, por qué y qué s
 
 **Por tema** (los números son las decisiones)
 - **Producto y flujo:** 1 a 8, 10 a 13, 33, 34, 36, 40, 45, 50, 52, 53, 66, 67, 70, 86, 87, 102, 123, 124, 130, 149, 150, 151, 152, 160, 162, 164.
-- **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132, 163.
+- **Entrenamiento y reglas:** 14 a 31, 59 a 62, 72, 73, 82, 88 a 91, 100, 101, 104, 105, 125, 126, 132, 163, 165.
 - **IA y generación de rutinas:** 9, 32, 35, 37, 58, 63 a 65, 71, 74, 129, 134, 139 a 146, 163.
 - **Pantallas y diseño:** 38, 41 a 44, 46 a 49, 51, 54 a 57, 68, 69, 75 a 79, 83 a 85, 92 a 95, 99, 103, 108 a 112, 116 a 122, 128, 131, 133, 135 a 137, 153 a 158, 161.
 - **Cuenta, seguridad y legal:** 39, 80, 81, 96 a 98, 106, 107, 138, 148.
@@ -1263,6 +1263,14 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Descartaste:** los avisos de las reglas de entrenamiento en la rutina propia. La app ya no dice si falta un músculo.
 - **Decidió la IA sin preguntarte:** cada ejercicio arranca en 3 × 10 sin peso (isométricos 30 s, cardio 20 min; descanso de 2 min en compuestos y 90 s en el resto); el nombre "Rutina manual · desde el 30/12"; un ícono de lápiz donde iría el del objetivo; subir, bajar y quitar un ejercicio están dentro de su pantalla de edición; quitar un día con ejercicios pide confirmación; en Entrenar los botones pasan a "Rutina nueva con IA" y "Rutina manual".
 - **Cómo funciona:** migración 0035 (`routines.goal` y `level` opcionales, `days_per_week` de 1 a 7). `POST /proposals/manual` crea la semana en un solo paso y deja la propuesta ya aceptada, que es lo que marca la rutina como manual. Las rutinas manuales anteriores conservan su objetivo y su nivel.
+
+### 165. El catálogo suma 40 variantes (127 a 167 ejercicios)
+- **Fecha:** 2026-12-30
+- **Origen:** tuya: faltaban ejercicios que hacés en el gimnasio, como la extensión de tríceps por detrás de la nuca en polea baja con barra. Las fichas las redactó la IA y las aprobaste.
+- **Decisión:** se cargan las 40 fichas de [`ejercicios-nuevos-borrador.md`](ejercicios-nuevos-borrador.md): sobre todo variantes en polea, en máquina Smith y en máquinas. Valen para la rutina manual y para la IA (que sigue filtrando por nivel).
+- **Por qué:** *(borrador IA)* Si un ejercicio que la persona hace no está en el catálogo, no lo puede planificar ni registrar.
+- **Decidió la IA sin preguntarte:** la descripción corta de cada uno, que usa el buscador de la IA, porque las fichas no la traían.
+- **Ojo:** sin fuente; falta la revisión de una persona de educación física. la ficha de "Buenos días con barra" contaba la espalda como músculo que ayuda; la sacaste antes de publicar, porque ahí solo estabiliza (R5b), igual que en el peso muerto rumano.
 
 ## Decisiones abiertas
 
