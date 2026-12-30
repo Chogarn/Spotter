@@ -1272,13 +1272,13 @@ En la pestaña **Cuenta** del Perfil, **Cambiar contraseña** abre un formulario
 - **Decidió la IA sin preguntarte:** la descripción corta de cada uno, que usa el buscador de la IA, porque las fichas no la traían.
 - **Ojo:** sin fuente; falta la revisión de una persona de educación física. la ficha de "Buenos días con barra" contaba la espalda como músculo que ayuda; la sacaste antes de publicar, porque ahí solo estabiliza (R5b), igual que en el peso muerto rumano.
 
-### 166. El ícono de la app instalada es una barra cargada
+### 166. El ícono de la app y de la pestaña es una barra cargada
 - **Fecha:** 2026-12-30
 - **Origen:** tuya: "el ícono del PWA, que es un círculo, no se indica tanto que es una app de gym". Elegiste la opción B de cuatro.
 - **Decisión:** el ícono de la app instalable pasa del disco rojo solo a una **barra cargada**: barra clara y dos pares de discos rojos sobre tinta. Reemplaza el ícono de la decisión 116; el logo SPOTTER (decisión 76) no cambia.
 - **Por qué:** *(borrador IA)* El disco solo se entiende dentro de la palabra SPOTTER; suelto es un círculo. La barra dice "gimnasio" sin leer el nombre.
 - **Descartaste:** el disco de pesa con agarres (A), la mancuerna en diagonal (C) y la pesa rusa hecha con el aro del logo (D).
-- **Decidió la IA sin preguntarte:** el ícono de la pestaña del navegador sigue siendo la barra de tres colores.
+- **Pestaña del navegador:** el mismo dibujo, con las esquinas redondeadas; reemplaza la barra de tres colores (lo pediste el mismo día).
 - **Ojo:** en un teléfono que ya la tenía instalada, el ícono puede tardar en cambiar o pedir desinstalar y volver a instalar. Sin ver en un teléfono real.
 
 ## Decisiones abiertas
