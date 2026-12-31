@@ -2,6 +2,9 @@
 # Requiere un archivo .env con las contraseñas (ver .env.example); si falta alguna, el compose se niega a arrancar.
 # Uso: docker compose -f docker-compose.prod.yml up --build -d
 
+# Aparte del de desarrollo ("spotter"), para que uno no pise los contenedores del otro.
+name: spotter-prod
+
 services:
   db:
     # pgvector (decisión 58): Postgres 17 oficial + extensión. Solo hay variantes Debian, sin alpine.

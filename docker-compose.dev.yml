@@ -1,6 +1,9 @@
 # Entorno de desarrollo: código montado desde tu PC y recarga automática.
 # Uso: docker compose -f docker-compose.dev.yml up --build
 
+# Nombre del grupo en Docker; sin esto toma el de la carpeta. Cambiarlo cambia también el volumen de la base.
+name: spotter
+
 services:
   db:
     # pgvector (decisión 58): Postgres 17 oficial + extensión. Solo hay variantes Debian, sin alpine.
@@ -21,7 +24,6 @@ services:
       retries: 10
 
   backend:
-    # Sin "image", Docker la nombraría con la carpeta (rutinaiq-backend).
     image: spotter-backend:dev
     build: ./backend
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
